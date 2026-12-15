@@ -133,7 +133,7 @@ export async function sendWelcomeContractEmail(data: ContractData) {
     <p style="font-size:14px;line-height:1.6;margin:0 0 14px 0;">
       Tu suscripción al plan <strong>${data.nombreCombo}</strong> (Código: <strong>${data.codigoSuscripcion}</strong>)
       ha sido registrada exitosamente en nuestro plan de ahorro de <strong>11 mensualidades (Enero a Noviembre 2027)</strong>
-      de <strong>USD $${data.valorMensual}/mes</strong>.
+      de <strong>USD $${data.valorMensual} por mes</strong>.
     </p>
     ${bankAccountsBlockHtml()}
     <p style="font-size:13px;color:#0F3D2E;font-weight:700;margin:18px 0 10px 0;">

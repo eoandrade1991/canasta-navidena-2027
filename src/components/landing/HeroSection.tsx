@@ -71,7 +71,7 @@ export default function HeroSection() {
           <p className="mt-6 text-base sm:text-lg text-[#FAF8F5]/80 max-w-2xl mx-auto leading-relaxed">
             Planifica hoy la cena navideña de tu familia con{" "}
             <strong className="text-white">INEGO INDUSTRIAS</strong>. Elige tu
-            combo desde <strong className="text-[#D4AF37]">USD $6.50/mes</strong>,
+            combo desde <strong className="text-[#D4AF37]">USD $6.50 por mes</strong>,
             lleva el control transparente de tus 11 pagos en línea y recibe tus
             productos de marcas líderes en diciembre.
           </p>

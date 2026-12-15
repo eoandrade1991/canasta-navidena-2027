@@ -135,7 +135,7 @@ export default function CombosCatalog({ combos }: CombosCatalogProps) {
                           combo.isPopular ? "text-[#FAF8F5]/80" : "text-[#52606D]"
                         }`}
                       >
-                        / mes
+                        por mes
                       </span>
                     </div>
                     <p
@@ -285,7 +285,7 @@ export default function CombosCatalog({ combos }: CombosCatalogProps) {
                       Plan 11 Mensualidades
                     </span>
                     <strong className="text-base text-[#C82333]">
-                      USD ${modalCombo.monthlyPrice.toFixed(2)} / mes
+                      USD ${modalCombo.monthlyPrice.toFixed(2)} por mes
                     </strong>
                   </div>
                 </div>

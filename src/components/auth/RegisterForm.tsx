@@ -264,7 +264,7 @@ export default function RegisterForm({
                         .filter((c) => c.category === "CANASTA")
                         .map((c) => (
                           <option key={c.code} value={c.code}>
-                            {c.name} — ${c.monthlyPrice.toFixed(2)}/mes
+                            {c.name} — ${c.monthlyPrice.toFixed(2)} por mes
                           </option>
                         ))}
                     </optgroup>
@@ -273,7 +273,7 @@ export default function RegisterForm({
                         .filter((c) => c.category === "CARNES")
                         .map((c) => (
                           <option key={c.code} value={c.code}>
-                            {c.name} — ${c.monthlyPrice.toFixed(2)}/mes
+                            {c.name} — ${c.monthlyPrice.toFixed(2)} por mes
                           </option>
                         ))}
                     </optgroup>
@@ -303,9 +303,9 @@ export default function RegisterForm({
                         11 Mensualidades (Enero a Noviembre)
                       </span>
                       <span className="text-2xl font-extrabold text-[#C82333]">
-                        USD ${monthlyStr}
+                        USD ${monthlyStr}{" "}
                         <span className="text-xs font-medium text-[#52606D]">
-                          /mes
+                          por mes
                         </span>
                       </span>
                     </div>

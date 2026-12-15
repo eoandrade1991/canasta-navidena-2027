@@ -367,7 +367,7 @@ export default function DashboardClient({
                       </h2>
                       <p className="text-xs text-[#FAF8F5]/80 mt-0.5">
                         {sub.combo.proteinHighlight} • USD $
-                        {sub.combo.monthlyPrice.toFixed(2)}/mes
+                        {sub.combo.monthlyPrice.toFixed(2)} por mes
                       </p>
                     </div>
 
@@ -642,7 +642,7 @@ export default function DashboardClient({
                         .filter((c) => c.category === "CANASTA")
                         .map((c) => (
                           <option key={c.code} value={c.code}>
-                            {c.name} — ${c.monthlyPrice.toFixed(2)}/mes
+                            {c.name} — ${c.monthlyPrice.toFixed(2)} por mes
                           </option>
                         ))}
                     </optgroup>
@@ -651,7 +651,7 @@ export default function DashboardClient({
                         .filter((c) => c.category === "CARNES")
                         .map((c) => (
                           <option key={c.code} value={c.code}>
-                            {c.name} — ${c.monthlyPrice.toFixed(2)}/mes
+                            {c.name} — ${c.monthlyPrice.toFixed(2)} por mes
                           </option>
                         ))}
                     </optgroup>
@@ -668,7 +668,7 @@ export default function DashboardClient({
                       productos)
                     </p>
                     <p className="text-base font-extrabold text-[#C82333] pt-1">
-                      USD ${selectedCombo.monthlyPrice.toFixed(2)} / mes • 11
+                      USD ${selectedCombo.monthlyPrice.toFixed(2)} por mes • 11
                       cuotas (Enero a Noviembre)
                     </p>
                   </div>

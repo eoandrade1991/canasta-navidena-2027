@@ -37,7 +37,7 @@ export default function MeatCombosSection({ combos }: MeatCombosSectionProps) {
             </h2>
             <p className="mt-2.5 text-sm sm:text-base text-[#52606D]">
               Elige el peso ideal para tu cena navideña en{" "}
-              <strong className="text-[#0F3D2E]">11 cuotas desde $6.50/mes</strong>.
+              <strong className="text-[#0F3D2E]">11 cuotas desde $6.50 por mes</strong>.
               Todas las opciones del Combo #5 incluyen gratis los 3 complementos
               esenciales para hornear.
             </p>
@@ -136,7 +136,7 @@ export default function MeatCombosSection({ combos }: MeatCombosSectionProps) {
                         ${combo.monthlyPrice.toFixed(2)}
                       </span>
                       <span className="text-xs text-[#52606D] font-medium">
-                        / mes
+                        por mes
                       </span>
                     </div>
                     <p className="text-[11px] text-[#52606D] mt-1">

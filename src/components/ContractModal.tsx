@@ -101,7 +101,7 @@ export default function ContractModal({
                   Cuota Mensual / Total (11 meses)
                 </span>
                 <span className="font-bold text-[#C82333]">
-                  USD ${contractData.valorMensual}/mes (Total ${contractData.valorTotal})
+                  USD ${contractData.valorMensual} por mes (Total ${contractData.valorTotal})
                 </span>
               </div>
             </div>
