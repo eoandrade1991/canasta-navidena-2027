@@ -47,7 +47,7 @@ export const INSTALLMENT_MONTHS = [
 export const BASE_BASKET_ITEMS: string[] = [
   "Aceite vegetal 1Lt.",
   "Aceituna 235gr.",
-  "Atún lomitos aceite girasol 350gr.",
+  "Atún lomitos aceite 350gr.",
   "Azúcar blanca 1Kl.",
   "Bandeja de aluminio para pavo/horno",
   "Chocolate en polvo 420gr.",
