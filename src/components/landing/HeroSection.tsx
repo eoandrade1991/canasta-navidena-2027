@@ -119,6 +119,10 @@ export default function HeroSection() {
           </div>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm text-[#FAF8F5]/75">
+            <span className="inline-flex items-center gap-1.5 text-[#F3E5AB] font-semibold">
+              <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+              Sin Entrada Inicial — Cupos Limitados 2027
+            </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-[#D4AF37]" />
               Contrato Digital y Recibos Oficiales
