@@ -1,0 +1,1352 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  ChefHat,
+  Clock,
+  DollarSign,
+  Download,
+  FileText,
+  Loader2,
+  LogOut,
+  Mail,
+  MessageCircle,
+  Search,
+  Send,
+  Settings,
+  ShoppingBasket,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
+import { buildWhatsappUrl } from "@/lib/constants";
+import type {
+  DashboardInstallment,
+  DashboardSubscription,
+} from "@/components/dashboard/DashboardClient";
+
+interface AdminKpis {
+  totalClients: number;
+  activeSubscriptions: number;
+  monthlyRevenue: number;
+  monthlyPaymentsCount: number;
+  totalRevenue: number;
+  overdueInstallments: number;
+  pendingQuotes: number;
+}
+
+interface AdminClientItem {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  cedula: string;
+  address: string;
+  createdAt: string;
+  subscriptions: DashboardSubscription[];
+}
+
+interface CorporateQuoteItem {
+  id: string;
+  companyName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  quantity: number;
+  notes: string | null;
+  status: "PENDIENTE" | "CONTACTADO" | "COTIZADO" | "CERRADO";
+  createdAt: string;
+}
+
+interface RecipeCampaignItem {
+  id: string;
+  title: string;
+  contentHtml: string;
+  source?: string;
+  sentAt: string;
+  recipientsCount: number;
+}
+
+interface AiRecipePreview {
+  recipe: {
+    title: string;
+    intro: string;
+    ingredients: string[];
+    steps: string[];
+    chefTip: string;
+  };
+  source: "GEMINI" | "FALLBACK";
+  fallbackReason?: string;
+}
+
+interface SelectedPayTarget {
+  clientName: string;
+  comboName: string;
+  contractCode: string;
+  installment: DashboardInstallment;
+}
+
+const PAYMENT_METHODS = [
+  "Banco Bolivariano (#1831022299)",
+  "Banco Pichincha (#5563449000)",
+  "Banco Guayaquil (#3670843)",
+  "Efectivo / Pago Directo",
+  "Transferencia Interbancaria",
+];
+
+const SAMPLE_RECIPE_HTML = `<p>¡Hola familia INEGO INDUSTRIAS! 🎄</p>
+<p>Compartimos esta receta especial para que aproveches al máximo tu <strong>Pavo o Pierna de Chancho Navideña</strong>:</p>
+<ul>
+  <li><strong>Adobo navideño:</strong> Mezcla el Adobo completo Sazón completo con 1 taza de Vino tinto, jugo de naranja y ajo machacado.</li>
+  <li><strong>Marinado:</strong> Baña la carne 12 horas antes en la bandeja de aluminio para hornear.</li>
+  <li><strong>Horneado:</strong> Cubre con papel aluminio a 180°C y destapa los últimos 30 minutos para lograr un dorado perfecto.</li>
+</ul>
+<p>¡Gracias por confiar en la Campaña Canasta Navideña 2027!</p>`;
+
+export default function AdminDashboardClient({
+  adminName,
+}: {
+  adminName: string;
+}) {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<
+    "clients" | "quotes" | "recipes" | "settings"
+  >("clients");
+
+  // Overview & Settings
+  const [kpis, setKpis] = useState<AdminKpis>({
+    totalClients: 0,
+    activeSubscriptions: 0,
+    monthlyRevenue: 0,
+    monthlyPaymentsCount: 0,
+    totalRevenue: 0,
+    overdueInstallments: 0,
+    pendingQuotes: 0,
+  });
+  const [dueDayOfMonth, setDueDayOfMonth] = useState(10);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [runningCron, setRunningCron] = useState(false);
+
+  // Clients
+  const [searchQuery, setSearchQuery] = useState("");
+  const [clients, setClients] = useState<AdminClientItem[]>([]);
+  const [loadingClients, setLoadingClients] = useState(true);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+
+  // Payment modal
+  const [payTarget, setPayTarget] = useState<SelectedPayTarget | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
+  const [referenceNumber, setReferenceNumber] = useState("");
+  const [submittingPay, setSubmittingPay] = useState(false);
+
+  // Corporate quotes
+  const [quotes, setQuotes] = useState<CorporateQuoteItem[]>([]);
+  const [loadingQuotes, setLoadingQuotes] = useState(false);
+
+  // Recipes
+  const [campaigns, setCampaigns] = useState<RecipeCampaignItem[]>([]);
+  const [recipeTitle, setRecipeTitle] = useState("");
+  const [recipeContent, setRecipeContent] = useState("");
+  const [sendingRecipe, setSendingRecipe] = useState(false);
+  const [aiPreview, setAiPreview] = useState<AiRecipePreview | null>(null);
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [sendingAiNow, setSendingAiNow] = useState(false);
+
+  // Toast feedback
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  function showToast(type: "success" | "error", text: string) {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 4500);
+  }
+
+  const fetchOverview = useCallback(async () => {
+    const res = await fetch("/api/admin/overview");
+    if (res.ok) {
+      const data = await res.json();
+      setKpis(data.kpis);
+      if (data.settings?.dueDayOfMonth) {
+        setDueDayOfMonth(data.settings.dueDayOfMonth);
+      }
+    }
+  }, []);
+
+  const fetchClients = useCallback(async (q: string) => {
+    setLoadingClients(true);
+    try {
+      const res = await fetch(
+        `/api/admin/clients?q=${encodeURIComponent(q.trim())}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const list: AdminClientItem[] = data.clients || [];
+        setClients(list);
+        setSelectedClientId((prev) =>
+          prev && list.some((c) => c.id === prev) ? prev : list[0]?.id ?? null
+        );
+      }
+    } finally {
+      setLoadingClients(false);
+    }
+  }, []);
+
+  const fetchQuotes = useCallback(async () => {
+    setLoadingQuotes(true);
+    try {
+      const res = await fetch("/api/admin/corporate-quotes");
+      if (res.ok) {
+        const data = await res.json();
+        setQuotes(data.quotes || []);
+      }
+    } finally {
+      setLoadingQuotes(false);
+    }
+  }, []);
+
+  const fetchRecipes = useCallback(async () => {
+    const res = await fetch("/api/admin/recipes");
+    if (res.ok) {
+      const data = await res.json();
+      setCampaigns(data.campaigns || []);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchOverview();
+    fetchClients("");
+  }, [fetchOverview, fetchClients]);
+
+  useEffect(() => {
+    if (activeTab === "quotes") fetchQuotes();
+    if (activeTab === "recipes") fetchRecipes();
+  }, [activeTab, fetchQuotes, fetchRecipes]);
+
+  // Debounced client search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchClients(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, fetchClients]);
+
+  const selectedClient =
+    clients.find((c) => c.id === selectedClientId) || null;
+
+  async function handleRecordPayment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!payTarget) return;
+    setSubmittingPay(true);
+
+    try {
+      const res = await fetch(
+        `/api/admin/installments/${payTarget.installment.id}/pay`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paymentMethod, referenceNumber }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo registrar el pago.");
+      } else {
+        showToast(
+          "success",
+          `Pago confirmado (${payTarget.installment.monthName}). Recibo: ${data.installment.receiptCode}`
+        );
+        setPayTarget(null);
+        setReferenceNumber("");
+        await Promise.all([fetchClients(searchQuery), fetchOverview()]);
+      }
+    } catch {
+      showToast("error", "Error de conexión al registrar el pago.");
+    } finally {
+      setSubmittingPay(false);
+    }
+  }
+
+  async function handleQuoteStatusChange(
+    quoteId: string,
+    status: CorporateQuoteItem["status"]
+  ) {
+    const res = await fetch(`/api/admin/corporate-quotes/${quoteId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      setQuotes((prev) =>
+        prev.map((q) => (q.id === quoteId ? { ...q, status } : q))
+      );
+      fetchOverview();
+      showToast("success", "Estado de cotización actualizado.");
+    } else {
+      showToast("error", "No se pudo actualizar el estado.");
+    }
+  }
+
+  async function handleSendRecipe(e: React.FormEvent) {
+    e.preventDefault();
+    setSendingRecipe(true);
+    try {
+      const res = await fetch("/api/admin/recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: recipeTitle,
+          contentHtml: recipeContent,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "Error enviando difusión.");
+      } else {
+        showToast("success", data.message);
+        setRecipeTitle("");
+        setRecipeContent("");
+        fetchRecipes();
+      }
+    } finally {
+      setSendingRecipe(false);
+    }
+  }
+
+  async function handleGenerateAiPreview() {
+    setGeneratingAi(true);
+    try {
+      const res = await fetch("/api/admin/recipes/preview-ai", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo generar la receta con IA.");
+      } else {
+        setAiPreview({
+          recipe: data.recipe,
+          source: data.source,
+          fallbackReason: data.fallbackReason,
+        });
+        showToast(
+          "success",
+          data.source === "GEMINI"
+            ? "Vista previa generada con Gemini 2.5 Flash."
+            : "Vista previa cargada desde recetas de respaldo en BD."
+        );
+      }
+    } catch {
+      showToast("error", "Error de conexión generando vista previa.");
+    } finally {
+      setGeneratingAi(false);
+    }
+  }
+
+  async function handleSendAiRecipeNow() {
+    setSendingAiNow(true);
+    try {
+      const res = await fetch("/api/cron/monthly-recipe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          aiPreview
+            ? { recipe: aiPreview.recipe, source: aiPreview.source }
+            : {}
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo enviar la receta.");
+      } else {
+        showToast("success", data.message);
+        setAiPreview(null);
+        await fetchRecipes();
+      }
+    } catch {
+      showToast("error", "Error de conexión enviando receta.");
+    } finally {
+      setSendingAiNow(false);
+    }
+  }
+
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dueDayOfMonth: Number(dueDayOfMonth),
+          updatePendingInstallments: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo guardar.");
+      } else {
+        showToast(
+          "success",
+          `${data.message} (${data.updatedPendingInstallments} cuotas pendientes actualizadas).`
+        );
+      }
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function handleRunOverdueCheck() {
+    setRunningCron(true);
+    try {
+      const res = await fetch("/api/cron/check-overdue", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo ejecutar la revisión.");
+      } else {
+        showToast(
+          "success",
+          `Revisión completada: ${data.markedOverdue} cuota(s) marcada(s) como atrasada(s), ${data.emailsSent} correo(s) enviado(s).`
+        );
+        await Promise.all([fetchOverview(), fetchClients(searchQuery)]);
+      }
+    } finally {
+      setRunningCron(false);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1A2421]">
+      {/* Header */}
+      <header className="sticky top-0 z-30 bg-[#0F3D2E] text-[#FAF8F5] border-b-2 border-[#D4AF37] shadow-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="font-serif font-bold text-base block leading-tight">
+                INEGO INDUSTRIAS — ADMIN
+              </span>
+              <span className="text-[10px] uppercase tracking-[0.18em] text-[#D4AF37] font-bold">
+                Campaña Canasta Navideña 2027 • {adminName}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold transition"
+            >
+              Ver Landing
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Salir
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            className={`fixed top-20 right-5 z-50 px-4 py-3 rounded-xl shadow-xl border text-xs font-bold ${
+              toast.type === "success"
+                ? "bg-emerald-700 text-white border-emerald-500"
+                : "bg-[#C82333] text-white border-red-400"
+            }`}
+          >
+            {toast.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
+        {/* KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70">
+              <span className="text-xs font-bold uppercase tracking-wider">
+                Total Clientes
+              </span>
+              <Users className="w-4 h-4 text-[#D4AF37]" />
+            </div>
+            <p className="text-3xl font-extrabold text-[#0F3D2E] mt-2">
+              {kpis.totalClients}
+            </p>
+            <p className="text-[11px] text-[#52606D] mt-1">
+              Registrados en campaña 2027
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70">
+              <span className="text-xs font-bold uppercase tracking-wider">
+                Canastas Activas
+              </span>
+              <ShoppingBasket className="w-4 h-4 text-[#D4AF37]" />
+            </div>
+            <p className="text-3xl font-extrabold text-[#0F3D2E] mt-2">
+              {kpis.activeSubscriptions}
+            </p>
+            <p className="text-[11px] text-[#52606D] mt-1">
+              Suscripciones en curso
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70">
+              <span className="text-xs font-bold uppercase tracking-wider">
+                Recaudación del Mes
+              </span>
+              <DollarSign className="w-4 h-4 text-emerald-600" />
+            </div>
+            <p className="text-3xl font-extrabold text-emerald-700 mt-2">
+              ${kpis.monthlyRevenue.toFixed(2)}
+            </p>
+            <p className="text-[11px] text-[#52606D] mt-1">
+              Acumulado total: USD ${kpis.totalRevenue.toFixed(2)}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70">
+              <span className="text-xs font-bold uppercase tracking-wider">
+                Cuotas Atrasadas
+              </span>
+              <AlertTriangle className="w-4 h-4 text-[#C82333]" />
+            </div>
+            <p
+              className={`text-3xl font-extrabold mt-2 ${
+                kpis.overdueInstallments > 0
+                  ? "text-[#C82333]"
+                  : "text-emerald-700"
+              }`}
+            >
+              {kpis.overdueInstallments}
+            </p>
+            <p className="text-[11px] text-[#52606D] mt-1">
+              Cotizaciones pendientes: {kpis.pendingQuotes}
+            </p>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap gap-2 border-b border-[#0F3D2E]/15 pb-3">
+          {(
+            [
+              { id: "clients", label: "Clientes y Pagos", icon: Users },
+              {
+                id: "quotes",
+                label: `Corporativas (${kpis.pendingQuotes})`,
+                icon: Building2,
+              },
+              { id: "recipes", label: "Recetas y Difusión", icon: ChefHat },
+              { id: "settings", label: "Configuración", icon: Settings },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                  active
+                    ? "bg-[#0F3D2E] text-white shadow-sm"
+                    : "bg-white text-[#0F3D2E] border border-[#0F3D2E]/15 hover:border-[#D4AF37]"
+                }`}
+              >
+                <Icon
+                  className={`w-4 h-4 ${active ? "text-[#D4AF37]" : "text-[#0F3D2E]/70"}`}
+                />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* TAB 1: CLIENTS & PAYMENTS */}
+        {activeTab === "clients" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Left: Search & Clients list */}
+            <div className="lg:col-span-4 space-y-3">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#52606D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar por nombre, cédula o correo..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                />
+              </div>
+
+              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 overflow-hidden divide-y divide-[#0F3D2E]/10 max-h-[640px] overflow-y-auto">
+                {loadingClients ? (
+                  <div className="p-8 text-center text-xs text-[#52606D]">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F3D2E]" />
+                    Cargando clientes...
+                  </div>
+                ) : clients.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#52606D]">
+                    No se encontraron clientes con ese criterio.
+                  </div>
+                ) : (
+                  clients.map((client) => {
+                    const isSelected = client.id === selectedClientId;
+                    const overdue = client.subscriptions
+                      .flatMap((s) => s.installments)
+                      .filter((i) => i.status === "ATRASADO").length;
+
+                    return (
+                      <button
+                        key={client.id}
+                        type="button"
+                        onClick={() => setSelectedClientId(client.id)}
+                        className={`w-full text-left p-4 transition ${
+                          isSelected
+                            ? "bg-[#0F3D2E] text-white"
+                            : "hover:bg-[#FAF8F5]"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-bold text-sm truncate">
+                            {client.name}
+                          </p>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                              isSelected
+                                ? "bg-[#D4AF37] text-[#0F3D2E]"
+                                : "bg-[#0F3D2E]/10 text-[#0F3D2E]"
+                            }`}
+                          >
+                            {client.subscriptions.length} canasta(s)
+                          </span>
+                        </div>
+                        <p
+                          className={`text-xs mt-0.5 truncate ${
+                            isSelected ? "text-[#FAF8F5]/80" : "text-[#52606D]"
+                          }`}
+                        >
+                          C.I. {client.cedula} • {client.email}
+                        </p>
+                        {overdue > 0 && (
+                          <span className="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#C82333] text-white">
+                            {overdue} cuota(s) atrasada(s)
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* Right: Selected Client Detail & 11-Month Grids */}
+            <div className="lg:col-span-8 space-y-5">
+              {!selectedClient ? (
+                <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-10 text-center text-sm text-[#52606D]">
+                  Selecciona un cliente de la lista para gestionar sus
+                  suscripciones y registrar pagos.
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                      <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
+                        {selectedClient.name}
+                      </h2>
+                      <p className="text-xs text-[#52606D] mt-0.5">
+                        C.I. {selectedClient.cedula} • {selectedClient.email} •{" "}
+                        {selectedClient.phone}
+                      </p>
+                      <p className="text-xs text-[#52606D]">
+                        Dirección: {selectedClient.address}
+                      </p>
+                    </div>
+                    <a
+                      href={buildWhatsappUrl(
+                        `Hola ${selectedClient.name}, te escribimos de INEGO INDUSTRIAS respecto a tu Canasta Navideña 2027.`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] text-xs font-bold self-start sm:self-auto"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      WhatsApp Cliente
+                    </a>
+                  </div>
+
+                  {selectedClient.subscriptions.length === 0 ? (
+                    <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-8 text-center text-xs text-[#52606D]">
+                      Este cliente aún no tiene suscripciones activas.
+                    </div>
+                  ) : (
+                    selectedClient.subscriptions.map((sub) => {
+                      const paidCount = sub.installments.filter(
+                        (i) => i.status === "PAGADO"
+                      ).length;
+
+                      return (
+                        <div
+                          key={sub.id}
+                          className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden"
+                        >
+                          <div className="bg-[#0F3D2E] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <span className="text-[11px] font-mono text-[#D4AF37] font-bold">
+                                {sub.contractCode} • {sub.status}
+                              </span>
+                              <h3 className="font-serif text-lg font-bold">
+                                {sub.combo.name} ({paidCount}/
+                                {sub.combo.totalMonths} pagadas)
+                              </h3>
+                            </div>
+                            <a
+                              href={`/api/subscriptions/${sub.id}/contract-pdf`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-[#D4AF37]" />
+                              Contrato PDF
+                            </a>
+                          </div>
+
+                          <div className="p-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                            {sub.installments.map((inst) => {
+                              const isPaid = inst.status === "PAGADO";
+                              const isOverdue = inst.status === "ATRASADO";
+
+                              return (
+                                <button
+                                  key={inst.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setPayTarget({
+                                      clientName: selectedClient.name,
+                                      comboName: sub.combo.name,
+                                      contractCode: sub.contractCode,
+                                      installment: inst,
+                                    });
+                                    setReferenceNumber(
+                                      inst.referenceNumber || ""
+                                    );
+                                  }}
+                                  className={`text-left rounded-xl p-3 border transition cursor-pointer ${
+                                    isPaid
+                                      ? "bg-emerald-50 border-emerald-400 text-emerald-950 hover:bg-emerald-100/70"
+                                      : isOverdue
+                                      ? "bg-red-50 border-[#C82333] text-red-950 hover:bg-red-100/70"
+                                      : "bg-[#FAF8F5] border-slate-200 hover:border-[#D4AF37] hover:bg-white"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-bold uppercase opacity-70">
+                                      Mes {inst.monthNumber}
+                                    </span>
+                                    {isPaid ? (
+                                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                    ) : isOverdue ? (
+                                      <AlertTriangle className="w-4 h-4 text-[#C82333]" />
+                                    ) : (
+                                      <Clock className="w-4 h-4 text-slate-400" />
+                                    )}
+                                  </div>
+                                  <p className="font-serif font-bold text-sm mt-1">
+                                    {inst.monthName}
+                                  </p>
+                                  <p className="text-xs font-extrabold">
+                                    ${inst.amount.toFixed(2)}
+                                  </p>
+                                  <span
+                                    className={`inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                      isPaid
+                                        ? "bg-emerald-600 text-white"
+                                        : isOverdue
+                                        ? "bg-[#C82333] text-white"
+                                        : "bg-slate-200 text-slate-700"
+                                    }`}
+                                  >
+                                    {isPaid ? "PAGADO" : "Registrar pago"}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: CORPORATE QUOTES */}
+        {activeTab === "quotes" && (
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#0F3D2E]/10 flex items-center justify-between">
+              <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
+                Solicitudes Corporativas (10+ canastas)
+              </h2>
+              <span className="text-xs font-semibold text-[#52606D]">
+                {quotes.length} registro(s)
+              </span>
+            </div>
+
+            {loadingQuotes ? (
+              <div className="p-10 text-center text-xs text-[#52606D]">
+                Cargando cotizaciones...
+              </div>
+            ) : quotes.length === 0 ? (
+              <div className="p-10 text-center text-sm text-[#52606D]">
+                Todavía no hay solicitudes corporativas registradas.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#0F3D2E]/10">
+                {quotes.map((q) => (
+                  <div
+                    key={q.id}
+                    className="p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-serif text-lg font-bold text-[#0F3D2E]">
+                          {q.companyName}
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/25 text-[#0F3D2E] text-xs font-extrabold">
+                          {q.quantity} canastas
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#52606D]">
+                        Contacto: <strong>{q.contactName}</strong> • {q.email} •{" "}
+                        {q.phone}
+                      </p>
+                      {q.notes && (
+                        <p className="text-xs text-[#2C3531] bg-[#FAF8F5] p-2.5 rounded-lg border border-[#0F3D2E]/10 mt-1">
+                          {q.notes}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <select
+                        value={q.status}
+                        onChange={(e) =>
+                          handleQuoteStatusChange(
+                            q.id,
+                            e.target.value as CorporateQuoteItem["status"]
+                          )
+                        }
+                        className="px-3 py-2 rounded-xl border border-[#0F3D2E]/20 bg-[#FAF8F5] text-xs font-bold text-[#0F3D2E]"
+                      >
+                        <option value="PENDIENTE">PENDIENTE</option>
+                        <option value="CONTACTADO">CONTACTADO</option>
+                        <option value="COTIZADO">COTIZADO</option>
+                        <option value="CERRADO">CERRADO</option>
+                      </select>
+
+                      <a
+                        href={buildWhatsappUrl(
+                          `Hola ${q.contactName} de ${q.companyName}, te contactamos de INEGO INDUSTRIAS respecto a tu cotización de ${q.quantity} canastas navideñas 2027.`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] text-[#082414] text-xs font-bold"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        WhatsApp
+                      </a>
+
+                      <a
+                        href={`mailto:${q.email}?subject=Cotización Canastas Navideñas 2027 - INEGO INDUSTRIAS`}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0F3D2E] text-white text-xs font-semibold"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        Correo
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: RECIPES & BROADCAST */}
+        {activeTab === "recipes" && (
+          <div className="space-y-6">
+            {/* Gemini AI Monthly Recipe Automation Card */}
+            <div className="rounded-2xl bg-gradient-to-br from-[#0F3D2E] to-[#144D3A] text-[#FAF8F5] p-6 shadow-md border border-[#D4AF37]/50 space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3E5AB] text-[11px] font-bold uppercase tracking-wider">
+                    <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    Gemini 2.5 Flash • Envío Automático Día 15 de cada mes
+                  </span>
+                  <h2 className="font-serif text-xl sm:text-2xl font-bold text-white mt-2">
+                    Receta Navideña Mensual con Inteligencia Artificial
+                  </h2>
+                  <p className="text-xs text-[#FAF8F5]/80 mt-1 max-w-2xl">
+                    Genera automáticamente recetas ecuatorianas únicas usando los
+                    ingredientes de la Canasta Navideña 2027 sin repetir títulos
+                    anteriores (con respaldo automático en base de datos si Gemini
+                    no está disponible).
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiPreview}
+                    disabled={generatingAi || sendingAiNow}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#e5c14f] disabled:opacity-60 text-[#0F3D2E] text-xs font-extrabold shadow-sm transition"
+                  >
+                    {generatingAi ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
+                    Generar vista previa con IA
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSendAiRecipeNow}
+                    disabled={sendingAiNow || generatingAi}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] disabled:opacity-60 text-white text-xs font-bold shadow-md transition"
+                  >
+                    {sendingAiNow ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                    Enviar receta ahora
+                  </button>
+                </div>
+              </div>
+
+              {aiPreview && (
+                <div className="rounded-2xl bg-[#FAF8F5] text-[#1A2421] p-5 border border-[#D4AF37] space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0F3D2E]/10 pb-3">
+                    <div>
+                      <span
+                        className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                          aiPreview.source === "GEMINI"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-900"
+                        }`}
+                      >
+                        {aiPreview.source === "GEMINI"
+                          ? "Generada por Gemini 2.5 Flash"
+                          : "Receta de Respaldo BD"}
+                      </span>
+                      <h3 className="font-serif text-lg sm:text-xl font-bold text-[#0F3D2E] mt-1">
+                        🎄 {aiPreview.recipe.title}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAiPreview(null)}
+                      className="p-1.5 rounded-lg text-[#52606D] hover:bg-[#0F3D2E]/10"
+                      aria-label="Cerrar vista previa"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {aiPreview.fallbackReason && (
+                    <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      <strong>Nota:</strong> {aiPreview.fallbackReason}
+                    </p>
+                  )}
+
+                  <p className="text-sm text-[#2C3531] leading-relaxed">
+                    {aiPreview.recipe.intro}
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="rounded-xl bg-white p-4 border border-[#0F3D2E]/10">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F3D2E] mb-2">
+                        Ingredientes
+                      </h4>
+                      <ul className="list-disc pl-5 space-y-1 text-xs text-[#2C3531]">
+                        {aiPreview.recipe.ingredients.map((ing, i) => (
+                          <li key={i}>{ing}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="rounded-xl bg-white p-4 border border-[#0F3D2E]/10">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F3D2E] mb-2">
+                        Preparación
+                      </h4>
+                      <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#2C3531]">
+                        {aiPreview.recipe.steps.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-[#FFF8E7] border-l-4 border-[#D4AF37] p-3.5 text-xs text-[#1A2421]">
+                    <strong className="text-[#C82333] uppercase block mb-0.5">
+                      ✨ Consejo del Chef INEGO
+                    </strong>
+                    {aiPreview.recipe.chefTip}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleSendRecipe}
+                className="lg:col-span-7 rounded-2xl bg-white border border-[#0F3D2E]/15 p-6 shadow-sm space-y-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
+                      Redactar Receta o Aviso Manual
+                    </h2>
+                    <p className="text-xs text-[#52606D]">
+                      Se enviará por SMTP a todos los clientes con suscripciones
+                      activas.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecipeTitle(
+                        "🎄 Receta Especial: Pavo / Pierna al Vino Navideño"
+                      );
+                      setRecipeContent(SAMPLE_RECIPE_HTML);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#D4AF37]/20 text-[#0F3D2E] text-xs font-bold hover:bg-[#D4AF37]/35 transition"
+                  >
+                    Cargar ejemplo
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                    Asunto / Título de la Receta *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={recipeTitle}
+                    onChange={(e) => setRecipeTitle(e.target.value)}
+                    placeholder="Ej. Secreto para un Pavo Navideño Jugoso"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                    Contenido (texto o HTML simple) *
+                  </label>
+                  <textarea
+                    rows={8}
+                    required
+                    value={recipeContent}
+                    onChange={(e) => setRecipeContent(e.target.value)}
+                    placeholder="Escribe aquí la receta, ingredientes, tips o anuncio para tus clientes..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={sendingRecipe}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#0F3D2E] hover:bg-[#185A44] disabled:opacity-60 text-white text-sm font-semibold shadow-md transition"
+                >
+                  {sendingRecipe ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 text-[#D4AF37]" />
+                  )}
+                  Enviar Difusión Manual
+                </button>
+              </form>
+
+              <div className="lg:col-span-5 rounded-2xl bg-white border border-[#0F3D2E]/15 p-6 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-lg font-bold text-[#0F3D2E]">
+                    Historial de Recetas Enviadas
+                  </h3>
+                  <span className="text-xs font-semibold text-[#52606D]">
+                    {campaigns.length} envío(s)
+                  </span>
+                </div>
+                {campaigns.length === 0 ? (
+                  <p className="text-xs text-[#52606D]">
+                    Aún no has enviado recetas o comunicados.
+                  </p>
+                ) : (
+                  <div className="space-y-3 max-h-[460px] overflow-y-auto">
+                    {campaigns.map((c) => (
+                      <div
+                        key={c.id}
+                        className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/10"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-bold text-sm text-[#0F3D2E]">
+                            {c.title}
+                          </p>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0F3D2E]/10 text-[#0F3D2E] shrink-0">
+                            {c.source || "MANUAL"}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#52606D] mt-1">
+                          Enviado a <strong>{c.recipientsCount}</strong>{" "}
+                          cliente(s) •{" "}
+                          {new Date(c.sentAt).toLocaleString("es-EC", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: SETTINGS */}
+        {activeTab === "settings" && (
+          <div className="max-w-xl rounded-2xl bg-white border border-[#0F3D2E]/15 p-6 shadow-sm space-y-5">
+            <div>
+              <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
+                Configuración de Automatización de Atrasos
+              </h2>
+              <p className="text-xs text-[#52606D] mt-1">
+                Define el día límite de pago de cada mes. Al pasar esta fecha,
+                el cron job automático marcará las cuotas pendientes como{" "}
+                <strong className="text-[#C82333]">ATRASADO</strong> y enviará
+                un recordatorio por correo.
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveSettings} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#0F3D2E] mb-1.5">
+                  Día límite de pago mensual (1 al 28)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={28}
+                  required
+                  value={dueDayOfMonth}
+                  onChange={(e) => setDueDayOfMonth(Number(e.target.value))}
+                  className="w-32 px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-base font-bold text-[#0F3D2E]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#185A44] disabled:opacity-60 text-white text-sm font-semibold transition"
+              >
+                {savingSettings && <Loader2 className="w-4 h-4 animate-spin" />}
+                Guardar Día Límite
+              </button>
+            </form>
+
+            <div className="pt-5 border-t border-[#0F3D2E]/10 space-y-2.5">
+              <h3 className="font-serif text-base font-bold text-[#0F3D2E]">
+                Revisión Manual de Cuotas Atrasadas
+              </h3>
+              <p className="text-xs text-[#52606D]">
+                Ejecuta inmediatamente el proceso automático de{" "}
+                <code className="font-mono bg-[#FAF8F5] px-1.5 py-0.5 rounded">
+                  /api/cron/check-overdue
+                </code>{" "}
+                para marcar cuotas vencidas y enviar recordatorios SMTP.
+              </p>
+              <button
+                type="button"
+                onClick={handleRunOverdueCheck}
+                disabled={runningCron}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] disabled:opacity-60 text-white text-xs font-semibold transition"
+              >
+                {runningCron && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Ejecutar Revisión de Atrasos Ahora
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Payment Recording / Receipt Inspection Modal */}
+      <AnimatePresence>
+        {payTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              className="w-full max-w-md rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden"
+            >
+              <div className="bg-[#0F3D2E] text-white px-6 py-4 flex items-center justify-between border-b-2 border-[#D4AF37]">
+                <div>
+                  <p className="text-[11px] uppercase tracking-widest text-[#D4AF37] font-bold">
+                    {payTarget.contractCode}
+                  </p>
+                  <h3 className="font-serif text-lg font-bold">
+                    Cuota de {payTarget.installment.monthName} — USD $
+                    {payTarget.installment.amount.toFixed(2)}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPayTarget(null)}
+                  className="p-1.5 rounded-lg hover:bg-white/10"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {payTarget.installment.status === "PAGADO" ? (
+                <div className="p-6 space-y-4 text-sm">
+                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    Esta cuota ya está marcada como PAGADA.
+                  </div>
+
+                  <div className="space-y-1.5 text-xs text-[#2C3531]">
+                    <p>
+                      <strong>Cliente:</strong> {payTarget.clientName}
+                    </p>
+                    <p>
+                      <strong>Recibo:</strong>{" "}
+                      <span className="font-mono font-bold">
+                        {payTarget.installment.receiptCode}
+                      </span>
+                    </p>
+                    <p>
+                      <strong>Método:</strong>{" "}
+                      {payTarget.installment.paymentMethod}
+                    </p>
+                    <p>
+                      <strong>Comprobante:</strong>{" "}
+                      {payTarget.installment.referenceNumber}
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setPayTarget(null)}
+                      className="px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold"
+                    >
+                      Cerrar
+                    </button>
+                    <a
+                      href={`/api/installments/${payTarget.installment.id}/receipt-pdf`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                    >
+                      <Download className="w-4 h-4" />
+                      Descargar Recibo PDF
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
+                  <div className="text-xs text-[#52606D] space-y-0.5">
+                    <p>
+                      <strong className="text-[#0F3D2E]">Cliente:</strong>{" "}
+                      {payTarget.clientName}
+                    </p>
+                    <p>
+                      <strong className="text-[#0F3D2E]">Combo:</strong>{" "}
+                      {payTarget.comboName}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                      Método / Banco *
+                    </label>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
+                    >
+                      {PAYMENT_METHODS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                      Número de Comprobante / Referencia *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={referenceNumber}
+                      onChange={(e) => setReferenceNumber(e.target.value)}
+                      placeholder="Ej. TRF-8849201"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setPayTarget(null)}
+                      className="px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submittingPay}
+                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md"
+                    >
+                      {submittingPay && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      )}
+                      Confirmar Pago y Emitir Recibo
+                    </button>
+                  </div>
+                </form>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

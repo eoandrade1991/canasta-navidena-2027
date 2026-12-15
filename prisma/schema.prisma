@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CLIENTE
+  ADMIN
+}
+
+enum ComboCategory {
+  CANASTA
+  CARNES
+}
+
+enum SubscriptionStatus {
+  ACTIVA
+  COMPLETADA
+  CANCELADA
+}
+
+enum InstallmentStatus {
+  PENDIENTE
+  PAGADO
+  ATRASADO
+}
+
+enum QuoteStatus {
+  PENDIENTE
+  CONTACTADO
+  COTIZADO
+  CERRADO
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String         @db.VarChar(150)
+  email         String         @unique @db.VarChar(191)
+  phone         String         @db.VarChar(30)
+  cedula        String         @unique @db.VarChar(20)
+  address       String         @db.VarChar(255)
+  passwordHash  String         @db.VarChar(255)
+  role          Role           @default(CLIENTE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  subscriptions Subscription[]
+
+  @@index([role])
+  @@index([name])
+}
+
+model Combo {
+  id               String         @id @default(cuid())
+  code             String         @unique @db.VarChar(40)
+  name             String         @db.VarChar(150)
+  description      String         @db.Text
+  proteinHighlight String         @db.VarChar(191)
+  monthlyPrice     Decimal        @db.Decimal(10, 2)
+  totalMonths      Int            @default(11)
+  itemsJson        Json
+  category         ComboCategory
+  isPopular        Boolean        @default(false)
+  sortOrder        Int            @default(0)
+  active           Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  subscriptions    Subscription[]
+
+  @@index([category, active, sortOrder])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  comboId            String
+  year               Int                @default(2027)
+  status             SubscriptionStatus @default(ACTIVA)
+  contractCode       String             @unique @db.VarChar(60)
+  contractAcceptedAt DateTime           @default(now())
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  combo        Combo         @relation(fields: [comboId], references: [id], onDelete: Restrict)
+  installments Installment[]
+
+  @@index([userId, status])
+  @@index([comboId])
+  @@index([year])
+}
+
+model Installment {
+  id                String            @id @default(cuid())
+  subscriptionId    String
+  monthNumber       Int
+  monthName         String            @db.VarChar(20)
+  dueDate           DateTime
+  amount            Decimal           @db.Decimal(10, 2)
+  status            InstallmentStatus @default(PENDIENTE)
+  paidAt            DateTime?
+  paymentMethod     String?           @db.VarChar(80)
+  referenceNumber   String?           @db.VarChar(100)
+  receiptCode       String?           @unique @db.VarChar(60)
+  overdueNotifiedAt DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, monthNumber])
+  @@index([status, dueDate])
+  @@index([subscriptionId, status])
+}
+
+model CorporateQuote {
+  id          String      @id @default(cuid())
+  companyName String      @db.VarChar(180)
+  contactName String      @db.VarChar(150)
+  email       String      @db.VarChar(191)
+  phone       String      @db.VarChar(30)
+  quantity    Int
+  notes       String?     @db.Text
+  status      QuoteStatus @default(PENDIENTE)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model RecipeCampaign {
+  id              String   @id @default(cuid())
+  title           String   @db.VarChar(200)
+  contentHtml     String   @db.LongText
+  source          String   @default("MANUAL") @db.VarChar(30)
+  sentAt          DateTime @default(now())
+  recipientsCount Int      @default(0)
+}
+
+model FallbackRecipe {
+  id              String   @id @default(cuid())
+  title           String   @unique @db.VarChar(200)
+  intro           String   @db.Text
+  ingredientsJson Json
+  stepsJson       Json
+  chefTip         String   @db.Text
+  createdAt       DateTime @default(now())
+}
+
+model SystemSetting {
+  id            Int      @id @default(1)
+  dueDayOfMonth Int      @default(10)
+  campaignYear  Int      @default(2027)
+  updatedAt     DateTime @updatedAt
+}

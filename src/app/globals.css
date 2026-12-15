@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+:root {
+  --pine: #0F3D2E;
+  --pine-dark: #09261C;
+  --pine-light: #185A44;
+  --festive-red: #C82333;
+  --festive-red-dark: #A51B29;
+  --gold: #D4AF37;
+  --gold-light: #F3E5AB;
+  --cream: #FAF8F5;
+  --ink: #1A2421;
+}
+
+@theme inline {
+  --color-pine: var(--pine);
+  --color-pine-dark: var(--pine-dark);
+  --color-festive-red: var(--festive-red);
+  --color-gold: var(--gold);
+  --color-cream: var(--cream);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translateY(-10vh) translateX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(105vh) translateX(24px);
+    opacity: 0;
+  }
+}
+
+.snowflake {
+  animation-name: snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}

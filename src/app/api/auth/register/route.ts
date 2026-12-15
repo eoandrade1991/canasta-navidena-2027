@@ -1,0 +1,149 @@
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { setSessionCookie } from "@/lib/auth";
+import { createSubscriptionWithInstallments } from "@/lib/subscriptions";
+import { formatDateTimeEcuador } from "@/lib/contract";
+import { sendWelcomeContractEmail } from "@/lib/mailer";
+
+const registerSchema = z.object({
+  name: z.string().trim().min(3, "Ingresa tu nombre completo"),
+  email: z.string().trim().email("Correo electrónico inválido").toLowerCase(),
+  phone: z.string().trim().min(7, "Ingresa un teléfono válido"),
+  cedula: z
+    .string()
+    .trim()
+    .min(6, "Ingresa tu número de cédula")
+    .max(20, "Cédula demasiado larga"),
+  address: z.string().trim().min(5, "Ingresa tu dirección de domicilio"),
+  password: z
+    .string()
+    .min(6, "La contraseña debe tener al menos 6 caracteres"),
+  comboCode: z.string().trim().optional(),
+  contractAccepted: z.boolean().optional(),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const parsed = registerSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Datos inválidos" },
+        { status: 400 }
+      );
+    }
+
+    const {
+      name,
+      email,
+      phone,
+      cedula,
+      address,
+      password,
+      comboCode,
+      contractAccepted,
+    } = parsed.data;
+
+    if (comboCode && !contractAccepted) {
+      return NextResponse.json(
+        {
+          error:
+            "Debes aceptar los términos del Contrato Digital antes de confirmar tu suscripción.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const existingEmail = await prisma.user.findUnique({ where: { email } });
+    if (existingEmail) {
+      return NextResponse.json(
+        { error: "Ya existe una cuenta registrada con este correo electrónico." },
+        { status: 409 }
+      );
+    }
+
+    const existingCedula = await prisma.user.findUnique({ where: { cedula } });
+    if (existingCedula) {
+      return NextResponse.json(
+        { error: "Ya existe una cuenta registrada con esta cédula." },
+        { status: 409 }
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        phone,
+        cedula,
+        address,
+        passwordHash,
+        role: "CLIENTE",
+      },
+    });
+
+    let createdSubscription = null;
+    if (comboCode) {
+      const result = await createSubscriptionWithInstallments({
+        userId: user.id,
+        comboIdentifier: comboCode,
+      });
+      createdSubscription = result.subscription;
+
+      const monthlyPrice = Number(createdSubscription.combo.monthlyPrice);
+      await sendWelcomeContractEmail({
+        codigoSuscripcion: createdSubscription.contractCode,
+        fechaAceptacion: formatDateTimeEcuador(
+          createdSubscription.contractAcceptedAt
+        ),
+        nombreCliente: user.name,
+        cedulaCliente: user.cedula,
+        direccionCliente: user.address,
+        emailCliente: user.email,
+        telefonoCliente: user.phone,
+        nombreCombo: createdSubscription.combo.name,
+        valorMensual: monthlyPrice.toFixed(2),
+        valorTotal: (
+          monthlyPrice * createdSubscription.combo.totalMonths
+        ).toFixed(2),
+        diaLimite: result.dueDay,
+      });
+    }
+
+    await setSessionCookie({
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    });
+
+    return NextResponse.json(
+      {
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+        subscriptionId: createdSubscription?.id ?? null,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Error en /api/auth/register:", error);
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "No se pudo completar el registro.",
+      },
+      { status: 500 }
+    );
+  }
+}
