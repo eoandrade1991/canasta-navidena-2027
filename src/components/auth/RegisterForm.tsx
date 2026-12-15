@@ -157,9 +157,9 @@ export default function RegisterForm({
 
   if (verificationPending) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0F3D2E] via-[#0C3125] to-[#09261C] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-[#0F3D2E] via-[#0C3125] to-[#09261C] flex items-center justify-center p-3 sm:p-4">
         <div className="w-full max-w-lg rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden">
-          <div className="bg-[#0F3D2E] px-6 py-6 text-center border-b-2 border-[#D4AF37]">
+          <div className="bg-[#0F3D2E] p-5 sm:px-6 sm:py-6 text-center border-b-2 border-[#D4AF37]">
             <div className="w-14 h-14 rounded-2xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#D4AF37] mx-auto flex items-center justify-center mb-3">
               <MailCheck className="w-7 h-7" />
             </div>
@@ -171,7 +171,7 @@ export default function RegisterForm({
             </h1>
           </div>
 
-          <div className="p-6 sm:p-8 space-y-5 text-center">
+          <div className="p-5 sm:p-8 space-y-5 text-center">
             <p className="text-sm text-[#2C3531] leading-relaxed">
               Hemos enviado un enlace de confirmación a{" "}
               <strong className="text-[#0F3D2E]">
@@ -235,27 +235,27 @@ export default function RegisterForm({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0F3D2E] via-[#0C3125] to-[#09261C] py-10 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#0F3D2E] via-[#0C3125] to-[#09261C] py-6 px-3 sm:py-10 sm:px-4">
       <div className="max-w-4xl mx-auto">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-[#F3E5AB] hover:text-white mb-5 transition"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-[#F3E5AB] hover:text-white mb-4 sm:mb-5 transition"
         >
           <ArrowLeft className="w-4 h-4" />
           Volver al Catálogo 2027
         </Link>
 
         <div className="rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden">
-          <div className="bg-[#0F3D2E] px-6 py-6 border-b-2 border-[#D4AF37] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="bg-[#0F3D2E] p-5 sm:px-6 sm:py-6 border-b-2 border-[#D4AF37] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#D4AF37] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#D4AF37] flex items-center justify-center shrink-0">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-[11px] uppercase tracking-[0.2em] text-[#D4AF37] font-bold">
+                <p className="text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#D4AF37] font-bold">
                   INEGO INDUSTRIAS • Campaña 2027
                 </p>
-                <h1 className="font-serif text-2xl font-bold text-white">
+                <h1 className="font-serif text-xl sm:text-2xl font-bold text-white">
                   Crea tu Cuenta y Reserva tu Canasta
                 </h1>
               </div>
@@ -270,7 +270,7 @@ export default function RegisterForm({
 
           <form
             onSubmit={handleOpenContract}
-            className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8"
+            className="p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8"
           >
             {/* Left: User data */}
             <div className="lg:col-span-7 space-y-4">

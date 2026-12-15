@@ -24,10 +24,10 @@ export default function CombosCatalog({ combos }: CombosCatalogProps) {
   const [modalCombo, setModalCombo] = useState<CatalogCombo | null>(null);
 
   return (
-    <section id="combos" className="py-20 bg-[#FAF8F5]">
+    <section id="combos" className="py-14 sm:py-20 bg-[#FAF8F5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-14">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#0F3D2E]/10 text-[#0F3D2E] text-xs font-bold uppercase tracking-wider">
             <Package className="w-3.5 h-3.5 text-[#C82333]" />
             Catálogo Oficial 2027 • 11 Mensualidades (Enero a Noviembre)
@@ -68,7 +68,7 @@ export default function CombosCatalog({ combos }: CombosCatalogProps) {
                   </div>
                 )}
 
-                <div className="p-6 sm:p-7 flex-1 flex flex-col">
+                <div className="p-5 sm:p-7 flex-1 flex flex-col">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span
@@ -242,7 +242,7 @@ export default function CombosCatalog({ combos }: CombosCatalogProps) {
       <AnimatePresence>
         {modalCombo && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/65 backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
           >
@@ -250,27 +250,27 @@ export default function CombosCatalog({ combos }: CombosCatalogProps) {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden"
+              className="w-full max-w-2xl max-h-[92dvh] sm:max-h-[85vh] flex flex-col rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden"
             >
-              <div className="bg-[#0F3D2E] text-white px-6 py-4 flex items-center justify-between border-b-2 border-[#D4AF37]">
-                <div>
-                  <p className="text-xs uppercase tracking-widest text-[#D4AF37] font-bold">
+              <div className="bg-[#0F3D2E] text-white px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-2 border-b-2 border-[#D4AF37]">
+                <div className="min-w-0">
+                  <p className="text-[11px] sm:text-xs uppercase tracking-widest text-[#D4AF37] font-bold">
                     Lista Completa ({modalCombo.items.length} productos)
                   </p>
-                  <h3 className="font-serif text-xl font-bold">
+                  <h3 className="font-serif text-lg sm:text-xl font-bold truncate">
                     {modalCombo.name}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setModalCombo(null)}
-                  className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10"
+                  className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="p-6 overflow-y-auto">
+              <div className="p-4 sm:p-6 min-h-0 overflow-y-auto">
                 <div className="mb-4 p-3.5 rounded-xl bg-[#0F3D2E]/5 border border-[#D4AF37]/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div>
                     <span className="text-xs text-[#52606D] block">
@@ -305,17 +305,17 @@ export default function CombosCatalog({ combos }: CombosCatalogProps) {
                 </ol>
               </div>
 
-              <div className="bg-white border-t border-[#0F3D2E]/10 px-6 py-4 flex items-center justify-end gap-3">
+              <div className="bg-white border-t border-[#0F3D2E]/10 px-4 py-3.5 sm:px-6 sm:py-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setModalCombo(null)}
-                  className="px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-sm font-semibold text-[#0F3D2E] hover:bg-[#0F3D2E]/5"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl border border-[#0F3D2E]/20 text-sm font-semibold text-[#0F3D2E] hover:bg-[#0F3D2E]/5 text-center"
                 >
                   Cerrar
                 </button>
                 <Link
                   href={`/register?combo=${encodeURIComponent(modalCombo.code)}`}
-                  className="px-5 py-2 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] text-white text-sm font-semibold shadow-md"
+                  className="w-full sm:w-auto px-5 py-2.5 sm:py-2 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] text-white text-sm font-semibold shadow-md text-center"
                 >
                   Suscribirme a este Combo
                 </Link>

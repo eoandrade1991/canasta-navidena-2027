@@ -168,36 +168,38 @@ export default function DashboardClient({
     <div className="min-h-screen bg-[#FAF8F5] text-[#1A2421]">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 bg-[#0F3D2E] text-[#FAF8F5] border-b-2 border-[#D4AF37] shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <Link href="/" className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
-            <div>
-              <span className="font-serif font-bold text-base block leading-tight">
+            <div className="min-w-0">
+              <span className="font-serif font-bold text-sm sm:text-base block leading-tight truncate">
                 INEGO INDUSTRIAS
               </span>
-              <span className="text-[10px] uppercase tracking-[0.18em] text-[#D4AF37] font-bold">
+              <span className="text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.18em] text-[#D4AF37] font-bold block truncate">
                 Portal del Cliente • 2027
               </span>
             </div>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {user.role === "ADMIN" && (
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D4AF37] text-[#0F3D2E] text-xs font-bold hover:bg-[#e5c14f] transition"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-lg bg-[#D4AF37] text-[#0F3D2E] text-xs font-bold hover:bg-[#e5c14f] transition"
               >
                 <Shield className="w-3.5 h-3.5" />
-                Panel Admin
+                <span className="sm:hidden">Admin</span>
+                <span className="hidden sm:inline">Panel Admin</span>
               </Link>
             )}
 
             <button
               type="button"
               onClick={() => setBankModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-[#D4AF37]/40 text-xs font-semibold transition"
+              aria-label="Cuentas Bancarias"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-[#D4AF37]/40 text-xs font-semibold transition"
             >
               <Landmark className="w-3.5 h-3.5 text-[#D4AF37]" />
               <span className="hidden sm:inline">Cuentas Bancarias</span>
@@ -206,7 +208,8 @@ export default function DashboardClient({
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold transition"
+              aria-label="Salir"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Salir</span>
@@ -234,7 +237,7 @@ export default function DashboardClient({
               setErrorMsg(null);
               setAddComboModalOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] text-white font-semibold text-sm shadow-md transition self-start md:self-auto"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] text-white font-semibold text-sm shadow-md transition self-start md:self-auto"
           >
             <PlusCircle className="w-4 h-4" />
             Agregar otra Canasta / Combo
@@ -348,7 +351,7 @@ export default function DashboardClient({
                   className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-md overflow-hidden"
                 >
                   {/* Card Header */}
-                  <div className="bg-gradient-to-r from-[#0F3D2E] to-[#144D3A] text-[#FAF8F5] px-6 py-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                  <div className="bg-gradient-to-r from-[#0F3D2E] to-[#144D3A] text-[#FAF8F5] px-4 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3E5AB] text-[11px] font-bold font-mono">
@@ -367,12 +370,12 @@ export default function DashboardClient({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="w-full sm:w-auto grid grid-cols-2 sm:flex flex-wrap items-center gap-2">
                       <a
                         href={`/api/subscriptions/${sub.id}/contract-pdf`}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-[#D4AF37]/40 text-xs font-semibold text-white transition"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-[#D4AF37]/40 text-xs font-semibold text-white transition"
                       >
-                        <FileText className="w-4 h-4 text-[#D4AF37]" />
+                        <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
                         Contrato PDF
                       </a>
 
@@ -380,16 +383,16 @@ export default function DashboardClient({
                         href={quickReportUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] text-xs font-bold transition"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] text-xs font-bold transition"
                       >
-                        <MessageCircle className="w-4 h-4" />
-                        Reportar Pago WhatsApp
+                        <MessageCircle className="w-4 h-4 shrink-0" />
+                        Reportar Pago
                       </a>
                     </div>
                   </div>
 
                   {/* Progress & Amounts */}
-                  <div className="px-6 py-4 bg-[#FAF8F5] border-b border-[#0F3D2E]/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div className="px-4 py-4 sm:px-6 bg-[#FAF8F5] border-b border-[#0F3D2E]/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex-1 max-w-md">
                       <div className="flex items-center justify-between text-xs font-bold text-[#0F3D2E] mb-1.5">
                         <span>
@@ -422,8 +425,8 @@ export default function DashboardClient({
                   </div>
 
                   {/* 11-Month Visual Grid */}
-                  <div className="p-6">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                  <div className="p-4 sm:p-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3">
                       {sub.installments.map((inst) => {
                         const isPaid = inst.status === "PAGADO";
                         const isOverdue = inst.status === "ATRASADO";
@@ -520,14 +523,14 @@ export default function DashboardClient({
       {/* Bank Accounts Modal */}
       <AnimatePresence>
         {bankModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-lg rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden"
+              className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl"
             >
-              <div className="bg-[#0F3D2E] text-white px-6 py-4 flex items-center justify-between border-b-2 border-[#D4AF37]">
+              <div className="bg-[#0F3D2E] text-white px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between border-b-2 border-[#D4AF37]">
                 <div>
                   <p className="text-[11px] uppercase tracking-widest text-[#D4AF37] font-bold">
                     Titular: {COMPANY_INFO.responsibleName}
@@ -539,12 +542,12 @@ export default function DashboardClient({
                 <button
                   type="button"
                   onClick={() => setBankModalOpen(false)}
-                  className="p-1.5 rounded-lg hover:bg-white/10"
+                  className="p-1.5 rounded-lg hover:bg-white/10 shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="p-6 space-y-3">
+              <div className="p-4 sm:p-6 space-y-3">
                 {BANK_ACCOUNTS.map((acc) => {
                   const isCopied = copiedAccount === acc.accountNumber;
                   return (
@@ -597,27 +600,27 @@ export default function DashboardClient({
       {/* Add Another Combo Modal */}
       <AnimatePresence>
         {addComboModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-lg rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden"
+              className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl"
             >
-              <div className="bg-[#0F3D2E] text-white px-6 py-4 flex items-center justify-between border-b-2 border-[#D4AF37]">
+              <div className="bg-[#0F3D2E] text-white px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between border-b-2 border-[#D4AF37]">
                 <h3 className="font-serif text-lg font-bold">
                   Agregar Nueva Canasta 2027
                 </h3>
                 <button
                   type="button"
                   onClick={() => setAddComboModalOpen(false)}
-                  className="p-1.5 rounded-lg hover:bg-white/10"
+                  className="p-1.5 rounded-lg hover:bg-white/10 shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="p-6 space-y-4">
+              <div className="p-4 sm:p-6 space-y-4">
                 {errorMsg && (
                   <div className="p-3 rounded-xl bg-[#C82333]/10 border border-[#C82333]/30 text-[#C82333] text-xs font-semibold">
                     {errorMsg}
@@ -670,18 +673,18 @@ export default function DashboardClient({
                   </div>
                 )}
 
-                <div className="flex justify-end gap-2.5 pt-2">
+                <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
                   <button
                     type="button"
                     onClick={() => setAddComboModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-[#0F3D2E]"
+                    className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-[#0F3D2E] text-center"
                   >
                     Cancelar
                   </button>
                   <button
                     type="button"
                     onClick={() => setContractModalOpen(true)}
-                    className="px-5 py-2 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] text-white text-xs font-semibold shadow-md"
+                    className="w-full sm:w-auto px-5 py-2.5 sm:py-2 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] text-white text-xs font-semibold shadow-md text-center"
                   >
                     Revisar y Aceptar Contrato
                   </button>

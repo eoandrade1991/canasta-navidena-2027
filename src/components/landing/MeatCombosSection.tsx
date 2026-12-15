@@ -23,7 +23,7 @@ export default function MeatCombosSection({ combos }: MeatCombosSectionProps) {
   return (
     <section
       id="solo-carnes"
-      className="py-20 bg-gradient-to-b from-white to-[#FAF8F5] border-t border-[#0F3D2E]/10"
+      className="py-14 sm:py-20 bg-gradient-to-b from-white to-[#FAF8F5] border-t border-[#0F3D2E]/10"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-10">
@@ -44,7 +44,7 @@ export default function MeatCombosSection({ combos }: MeatCombosSectionProps) {
           </div>
 
           {/* Filter pills */}
-          <div className="inline-flex p-1 rounded-xl bg-[#0F3D2E]/5 border border-[#0F3D2E]/10 self-start">
+          <div className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex p-1 rounded-xl bg-[#0F3D2E]/5 border border-[#0F3D2E]/10 self-start">
             {(
               [
                 { id: "ALL", label: "Todas (5)" },
@@ -56,7 +56,7 @@ export default function MeatCombosSection({ combos }: MeatCombosSectionProps) {
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                className={`px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition ${
                   filter === tab.id
                     ? "bg-[#0F3D2E] text-white shadow-sm"
                     : "text-[#0F3D2E]/80 hover:text-[#0F3D2E]"
@@ -98,7 +98,7 @@ export default function MeatCombosSection({ combos }: MeatCombosSectionProps) {
         </div>
 
         {/* Interactive cards grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
           {filtered.map((combo, idx) => {
             return (
               <motion.div

@@ -34,7 +34,7 @@ export default function PaymentAndFooter() {
   return (
     <>
       {/* Payment & Contact Section */}
-      <section id="pagos" className="py-20 bg-[#FAF8F5]">
+      <section id="pagos" className="py-14 sm:py-20 bg-[#FAF8F5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#0F3D2E]/10 text-[#0F3D2E] text-xs font-bold uppercase tracking-wider">
@@ -117,27 +117,27 @@ export default function PaymentAndFooter() {
                 </span>
                 <a
                   href={`mailto:${COMPANY_INFO.email}`}
-                  className="inline-flex items-center gap-2 hover:text-[#0F3D2E] underline-offset-4 hover:underline"
+                  className="inline-flex items-center gap-2 hover:text-[#0F3D2E] underline-offset-4 hover:underline break-all"
                 >
-                  <Mail className="w-4 h-4 text-[#0F3D2E]" />
+                  <Mail className="w-4 h-4 text-[#0F3D2E] shrink-0" />
                   {COMPANY_INFO.email}
                 </a>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3 w-full md:w-auto">
               <a
                 href={generalWhatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] font-bold text-sm shadow-sm transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] font-bold text-sm shadow-sm transition"
               >
                 <MessageCircle className="w-4 h-4" />
                 Escribir por WhatsApp
               </a>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#0F3D2E] hover:bg-[#185A44] text-white font-semibold text-sm transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0F3D2E] hover:bg-[#185A44] text-white font-semibold text-sm transition"
               >
                 <UserCheck className="w-4 h-4 text-[#D4AF37]" />
                 Ir a Mi Cuenta
@@ -148,16 +148,16 @@ export default function PaymentAndFooter() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-[#09261C] text-[#FAF8F5]/80 border-t border-[#D4AF37]/30 py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-2.5">
+      <footer className="bg-[#09261C] text-[#FAF8F5]/80 border-t border-[#D4AF37]/30 pt-10 pb-24 sm:py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-center sm:text-left">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <Sparkles className="w-4 h-4 text-[#D4AF37]" />
             <span className="font-serif text-sm font-bold text-white">
               {COMPANY_INFO.brandName}
             </span>
             <span>• Campaña {COMPANY_INFO.campaignName}</span>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <a href="#combos" className="hover:text-[#D4AF37] transition">
               Combos
             </a>

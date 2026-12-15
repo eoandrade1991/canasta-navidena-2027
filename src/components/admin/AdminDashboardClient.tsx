@@ -431,35 +431,38 @@ export default function AdminDashboardClient({
     <div className="min-h-screen bg-[#FAF8F5] text-[#1A2421]">
       {/* Header */}
       <header className="sticky top-0 z-30 bg-[#0F3D2E] text-[#FAF8F5] border-b-2 border-[#D4AF37] shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
-            <div>
-              <span className="font-serif font-bold text-base block leading-tight">
+            <div className="min-w-0">
+              <span className="font-serif font-bold text-sm sm:text-base block leading-tight truncate">
                 INEGO INDUSTRIAS — ADMIN
               </span>
-              <span className="text-[10px] uppercase tracking-[0.18em] text-[#D4AF37] font-bold">
-                Campaña Canasta Navideña 2027 • {adminName}
+              <span className="text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.18em] text-[#D4AF37] font-bold block truncate">
+                Canasta Navideña 2027
+                <span className="hidden sm:inline"> • {adminName}</span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Link
               href="/"
-              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold transition"
+              className="px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold transition"
             >
-              Ver Landing
+              <span className="sm:hidden">Web</span>
+              <span className="hidden sm:inline">Ver Landing</span>
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold transition"
+              aria-label="Salir"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold transition"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Salir
+              <span className="hidden sm:inline">Salir</span>
             </button>
           </div>
         </div>
@@ -472,7 +475,7 @@ export default function AdminDashboardClient({
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
-            className={`fixed top-20 right-5 z-50 px-4 py-3 rounded-xl shadow-xl border text-xs font-bold ${
+            className={`fixed top-20 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-50 px-4 py-3 rounded-xl shadow-xl border text-xs font-bold ${
               toast.type === "success"
                 ? "bg-emerald-700 text-white border-emerald-500"
                 : "bg-[#C82333] text-white border-red-400"
@@ -485,15 +488,15 @@ export default function AdminDashboardClient({
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
         {/* KPIs */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70">
-              <span className="text-xs font-bold uppercase tracking-wider">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
                 Total Clientes
               </span>
-              <Users className="w-4 h-4 text-[#D4AF37]" />
+              <Users className="w-4 h-4 text-[#D4AF37] shrink-0" />
             </div>
-            <p className="text-3xl font-extrabold text-[#0F3D2E] mt-2">
+            <p className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E] mt-2 break-words">
               {kpis.totalClients}
             </p>
             <p className="text-[11px] text-[#52606D] mt-1">
@@ -501,14 +504,14 @@ export default function AdminDashboardClient({
             </p>
           </div>
 
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70">
-              <span className="text-xs font-bold uppercase tracking-wider">
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
                 Canastas Activas
               </span>
-              <ShoppingBasket className="w-4 h-4 text-[#D4AF37]" />
+              <ShoppingBasket className="w-4 h-4 text-[#D4AF37] shrink-0" />
             </div>
-            <p className="text-3xl font-extrabold text-[#0F3D2E] mt-2">
+            <p className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E] mt-2 break-words">
               {kpis.activeSubscriptions}
             </p>
             <p className="text-[11px] text-[#52606D] mt-1">
@@ -516,30 +519,30 @@ export default function AdminDashboardClient({
             </p>
           </div>
 
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70">
-              <span className="text-xs font-bold uppercase tracking-wider">
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
                 Recaudación del Mes
               </span>
-              <DollarSign className="w-4 h-4 text-emerald-600" />
+              <DollarSign className="w-4 h-4 text-emerald-600 shrink-0" />
             </div>
-            <p className="text-3xl font-extrabold text-emerald-700 mt-2">
+            <p className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-2 break-words">
               ${kpis.monthlyRevenue.toFixed(2)}
             </p>
-            <p className="text-[11px] text-[#52606D] mt-1">
+            <p className="text-[11px] text-[#52606D] mt-1 break-words">
               Acumulado total: USD ${kpis.totalRevenue.toFixed(2)}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70">
-              <span className="text-xs font-bold uppercase tracking-wider">
+          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
                 Cuotas Atrasadas
               </span>
-              <AlertTriangle className="w-4 h-4 text-[#C82333]" />
+              <AlertTriangle className="w-4 h-4 text-[#C82333] shrink-0" />
             </div>
             <p
-              className={`text-3xl font-extrabold mt-2 ${
+              className={`text-2xl sm:text-3xl font-extrabold mt-2 break-words ${
                 kpis.overdueInstallments > 0
                   ? "text-[#C82333]"
                   : "text-emerald-700"
@@ -554,7 +557,7 @@ export default function AdminDashboardClient({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-[#0F3D2E]/15 pb-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-b border-[#0F3D2E]/15 pb-3">
           {(
             [
               { id: "clients", label: "Clientes y Pagos", icon: Users },
@@ -574,7 +577,7 @@ export default function AdminDashboardClient({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                className={`inline-flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
                   active
                     ? "bg-[#0F3D2E] text-white shadow-sm"
                     : "bg-white text-[#0F3D2E] border border-[#0F3D2E]/15 hover:border-[#D4AF37]"
@@ -605,7 +608,7 @@ export default function AdminDashboardClient({
                 />
               </div>
 
-              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 overflow-hidden divide-y divide-[#0F3D2E]/10 max-h-[640px] overflow-y-auto">
+              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 overflow-hidden divide-y divide-[#0F3D2E]/10 max-h-[340px] lg:max-h-[640px] overflow-y-auto">
                 {loadingClients ? (
                   <div className="p-8 text-center text-xs text-[#52606D]">
                     <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F3D2E]" />
@@ -675,16 +678,16 @@ export default function AdminDashboardClient({
                 </div>
               ) : (
                 <>
-                  <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
+                  <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="min-w-0">
                       <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
                         {selectedClient.name}
                       </h2>
-                      <p className="text-xs text-[#52606D] mt-0.5">
+                      <p className="text-xs text-[#52606D] mt-0.5 break-words">
                         C.I. {selectedClient.cedula} • {selectedClient.email} •{" "}
                         {selectedClient.phone}
                       </p>
-                      <p className="text-xs text-[#52606D]">
+                      <p className="text-xs text-[#52606D] break-words">
                         Dirección: {selectedClient.address}
                       </p>
                     </div>
@@ -694,7 +697,7 @@ export default function AdminDashboardClient({
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] text-xs font-bold self-start sm:self-auto"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] text-xs font-bold self-start sm:self-auto shrink-0"
                     >
                       <MessageCircle className="w-4 h-4" />
                       WhatsApp Cliente
@@ -735,7 +738,7 @@ export default function AdminDashboardClient({
                             </a>
                           </div>
 
-                          <div className="p-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                          <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3">
                             {sub.installments.map((inst) => {
                               const isPaid = inst.status === "PAGADO";
                               const isOverdue = inst.status === "ATRASADO";
@@ -809,7 +812,7 @@ export default function AdminDashboardClient({
         {/* TAB 2: CORPORATE QUOTES */}
         {activeTab === "quotes" && (
           <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#0F3D2E]/10 flex items-center justify-between">
+            <div className="px-4 py-4 sm:px-6 border-b border-[#0F3D2E]/10 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
                 Solicitudes Corporativas (10+ canastas)
               </h2>
@@ -901,7 +904,7 @@ export default function AdminDashboardClient({
         {activeTab === "recipes" && (
           <div className="space-y-6">
             {/* Gemini AI Monthly Recipe Automation Card */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#0F3D2E] to-[#144D3A] text-[#FAF8F5] p-6 shadow-md border border-[#D4AF37]/50 space-y-5">
+            <div className="rounded-2xl bg-gradient-to-br from-[#0F3D2E] to-[#144D3A] text-[#FAF8F5] p-4 sm:p-6 shadow-md border border-[#D4AF37]/50 space-y-5">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3E5AB] text-[11px] font-bold uppercase tracking-wider">
@@ -919,12 +922,12 @@ export default function AdminDashboardClient({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={handleGenerateAiPreview}
                     disabled={generatingAi || sendingAiNow}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#e5c14f] disabled:opacity-60 text-[#0F3D2E] text-xs font-extrabold shadow-sm transition"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#e5c14f] disabled:opacity-60 text-[#0F3D2E] text-xs font-extrabold shadow-sm transition"
                   >
                     {generatingAi ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -938,7 +941,7 @@ export default function AdminDashboardClient({
                     type="button"
                     onClick={handleSendAiRecipeNow}
                     disabled={sendingAiNow || generatingAi}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] disabled:opacity-60 text-white text-xs font-bold shadow-md transition"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] disabled:opacity-60 text-white text-xs font-bold shadow-md transition"
                   >
                     {sendingAiNow ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1026,9 +1029,9 @@ export default function AdminDashboardClient({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form
                 onSubmit={handleSendRecipe}
-                className="lg:col-span-7 rounded-2xl bg-white border border-[#0F3D2E]/15 p-6 shadow-sm space-y-4"
+                className="lg:col-span-7 rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 sm:p-6 shadow-sm space-y-4"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
                       Redactar Receta o Aviso Manual
@@ -1046,7 +1049,7 @@ export default function AdminDashboardClient({
                       );
                       setRecipeContent(SAMPLE_RECIPE_HTML);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#D4AF37]/20 text-[#0F3D2E] text-xs font-bold hover:bg-[#D4AF37]/35 transition"
+                    className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-[#D4AF37]/20 text-[#0F3D2E] text-xs font-bold hover:bg-[#D4AF37]/35 transition shrink-0"
                   >
                     Cargar ejemplo
                   </button>
@@ -1094,7 +1097,7 @@ export default function AdminDashboardClient({
                 </button>
               </form>
 
-              <div className="lg:col-span-5 rounded-2xl bg-white border border-[#0F3D2E]/15 p-6 shadow-sm space-y-3">
+              <div className="lg:col-span-5 rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 sm:p-6 shadow-sm space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-serif text-lg font-bold text-[#0F3D2E]">
                     Historial de Recetas Enviadas
@@ -1208,19 +1211,19 @@ export default function AdminDashboardClient({
       {/* Payment Recording / Receipt Inspection Modal */}
       <AnimatePresence>
         {payTarget && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden"
+              className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl"
             >
-              <div className="bg-[#0F3D2E] text-white px-6 py-4 flex items-center justify-between border-b-2 border-[#D4AF37]">
-                <div>
-                  <p className="text-[11px] uppercase tracking-widest text-[#D4AF37] font-bold">
+              <div className="bg-[#0F3D2E] text-white px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-2 border-b-2 border-[#D4AF37]">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-widest text-[#D4AF37] font-bold truncate">
                     {payTarget.contractCode}
                   </p>
-                  <h3 className="font-serif text-lg font-bold">
+                  <h3 className="font-serif text-base sm:text-lg font-bold">
                     Cuota de {payTarget.installment.monthName} — USD $
                     {payTarget.installment.amount.toFixed(2)}
                   </h3>
@@ -1228,14 +1231,14 @@ export default function AdminDashboardClient({
                 <button
                   type="button"
                   onClick={() => setPayTarget(null)}
-                  className="p-1.5 rounded-lg hover:bg-white/10"
+                  className="p-1.5 rounded-lg hover:bg-white/10 shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {payTarget.installment.status === "PAGADO" ? (
-                <div className="p-6 space-y-4 text-sm">
+                <div className="p-4 sm:p-6 space-y-4 text-sm">
                   <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
                     Esta cuota ya está marcada como PAGADA.
@@ -1261,17 +1264,17 @@ export default function AdminDashboardClient({
                     </p>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-2">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
                     <button
                       type="button"
                       onClick={() => setPayTarget(null)}
-                      className="px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold"
+                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-center"
                     >
                       Cerrar
                     </button>
                     <a
                       href={`/api/installments/${payTarget.installment.id}/receipt-pdf`}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
                     >
                       <Download className="w-4 h-4" />
                       Descargar Recibo PDF
@@ -1279,7 +1282,7 @@ export default function AdminDashboardClient({
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleRecordPayment} className="p-6 space-y-4">
+                <form onSubmit={handleRecordPayment} className="p-4 sm:p-6 space-y-4">
                   <div className="text-xs text-[#52606D] space-y-0.5">
                     <p>
                       <strong className="text-[#0F3D2E]">Cliente:</strong>{" "}
@@ -1322,18 +1325,18 @@ export default function AdminDashboardClient({
                     />
                   </div>
 
-                  <div className="flex justify-end gap-2.5 pt-2">
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
                     <button
                       type="button"
                       onClick={() => setPayTarget(null)}
-                      className="px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold"
+                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-center"
                     >
                       Cancelar
                     </button>
                     <button
                       type="submit"
                       disabled={submittingPay}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md"
                     >
                       {submittingPay && (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

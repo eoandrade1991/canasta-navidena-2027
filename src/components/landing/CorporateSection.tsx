@@ -63,7 +63,7 @@ export default function CorporateSection() {
   );
 
   return (
-    <section id="empresas" className="py-20 bg-[#0F3D2E] text-[#FAF8F5] relative overflow-hidden">
+    <section id="empresas" className="py-14 sm:py-20 bg-[#0F3D2E] text-[#FAF8F5] relative overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-24 -top-24 w-96 h-96 rounded-full bg-[#D4AF37]/15 blur-3xl"
@@ -109,7 +109,7 @@ export default function CorporateSection() {
                 href={whatsappCorporateUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] font-bold text-sm shadow-lg transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] font-bold text-sm shadow-lg transition"
               >
                 <MessageCircle className="w-5 h-5" />
                 Cotizar directo por WhatsApp
@@ -121,7 +121,7 @@ export default function CorporateSection() {
           <div className="lg:col-span-6">
             <form
               onSubmit={handleSubmit}
-              className="rounded-2xl bg-[#FAF8F5] text-[#1A2421] p-6 sm:p-8 shadow-2xl border border-[#D4AF37]/40 space-y-4"
+              className="rounded-2xl bg-[#FAF8F5] text-[#1A2421] p-5 sm:p-8 shadow-2xl border border-[#D4AF37]/40 space-y-4"
             >
               <div>
                 <h3 className="font-serif text-2xl font-bold text-[#0F3D2E]">

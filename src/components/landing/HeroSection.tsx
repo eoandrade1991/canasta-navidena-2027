@@ -42,7 +42,7 @@ export default function HeroSection() {
     <section className="relative overflow-hidden bg-gradient-to-b from-[#0F3D2E] via-[#0C3125] to-[#09261C] text-[#FAF8F5]">
       {/* Top Promotional Free Transport Bar */}
       <div className="relative z-10 bg-gradient-to-r from-[#8E1622] via-[#C82333] to-[#8E1622] border-b border-[#D4AF37]/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-center text-xs sm:text-sm text-white">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center text-[11px] sm:text-sm leading-snug text-white">
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0F3D2E] border border-[#D4AF37]/60 text-[#F3E5AB] text-[10px] font-extrabold uppercase tracking-[0.14em]">
             <Sparkles className="w-3 h-3 text-[#D4AF37]" />
             Promoción 2027
@@ -74,19 +74,19 @@ export default function HeroSection() {
         className="pointer-events-none absolute bottom-0 right-0 w-[420px] h-[420px] rounded-full bg-[#C82333]/15 blur-3xl"
       />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-20 sm:pt-20 sm:pb-24">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-20 sm:pb-24">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55 }}
           className="text-center max-w-4xl mx-auto"
         >
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F3E5AB] text-xs sm:text-sm font-semibold mb-6">
-            <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F3E5AB] text-[11px] sm:text-sm font-semibold mb-5 sm:mb-6">
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D4AF37] shrink-0" />
             Campaña Oficial 2027 • Plan de Ahorro en 11 Mensualidades (Ene – Nov)
           </div>
 
-          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.12] text-[#FAF8F5]">
+          <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.14] text-[#FAF8F5]">
             Asegura tu{" "}
             <span className="text-[#D4AF37]">Canasta Navideña 2027</span> con
             cuotas cómodas sin estrés
@@ -135,7 +135,7 @@ export default function HeroSection() {
         </motion.div>
 
         {/* 3-Step Flow */}
-        <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="mt-10 sm:mt-14 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
           {STEPS.map((item, idx) => {
             const Icon = item.icon;
             return (
@@ -144,7 +144,7 @@ export default function HeroSection() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, delay: 0.15 + idx * 0.1 }}
-                className="relative rounded-2xl bg-white/[0.06] border border-[#D4AF37]/25 p-6 backdrop-blur-sm hover:border-[#D4AF37]/55 transition"
+                className="relative rounded-2xl bg-white/[0.06] border border-[#D4AF37]/25 p-5 sm:p-6 backdrop-blur-sm hover:border-[#D4AF37]/55 transition"
               >
                 <div className="flex items-center justify-between mb-4">
                   <div className="w-11 h-11 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37]">
