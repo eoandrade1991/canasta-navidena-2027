@@ -27,7 +27,7 @@ export async function GET(request: Request) {
           : {}),
       },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: 200,
       select: {
         id: true,
         name: true,

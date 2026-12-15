@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Fragment, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -9,7 +9,6 @@ import {
   Building2,
   CheckCircle2,
   ChefHat,
-  Clock,
   DollarSign,
   Download,
   FileText,
@@ -25,7 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { buildWhatsappUrl } from "@/lib/constants";
+import { buildWhatsappUrl, INSTALLMENT_MONTHS } from "@/lib/constants";
 import type {
   DashboardInstallment,
   DashboardSubscription,
@@ -160,7 +159,6 @@ export default function AdminDashboardClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [clients, setClients] = useState<AdminClientItem[]>([]);
   const [loadingClients, setLoadingClients] = useState(true);
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
 
   // Payment modal
   const [payTarget, setPayTarget] = useState<SelectedPayTarget | null>(null);
@@ -213,9 +211,6 @@ export default function AdminDashboardClient({
         const data = await res.json();
         const list: AdminClientItem[] = data.clients || [];
         setClients(list);
-        setSelectedClientId((prev) =>
-          prev && list.some((c) => c.id === prev) ? prev : list[0]?.id ?? null
-        );
       }
     } finally {
       setLoadingClients(false);
@@ -270,9 +265,6 @@ export default function AdminDashboardClient({
     }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery, fetchClients]);
-
-  const selectedClient =
-    clients.find((c) => c.id === selectedClientId) || null;
 
   async function handleRecordPayment(e: React.FormEvent) {
     e.preventDefault();
@@ -648,218 +640,254 @@ export default function AdminDashboardClient({
           })}
         </div>
 
-        {/* TAB 1: CLIENTS & PAYMENTS */}
+        {/* TAB 1: CLIENTS & PAYMENTS (EXCEL-STYLE MATRIX TABLE) */}
         {activeTab === "clients" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left: Search & Clients list */}
-            <div className="lg:col-span-4 space-y-3">
-              <div className="relative">
+          <div className="space-y-4">
+            {/* Search & Legend Toolbar */}
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-[#0F3D2E]/15 shadow-sm">
+              <div className="relative flex-1 max-w-md">
                 <Search className="w-4 h-4 text-[#52606D] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar por nombre, cédula o correo..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  placeholder="Buscar por nombre, cédula, correo o teléfono..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
                 />
               </div>
 
-              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 overflow-hidden divide-y divide-[#0F3D2E]/10 max-h-[340px] lg:max-h-[640px] overflow-y-auto">
-                {loadingClients ? (
-                  <div className="p-8 text-center text-xs text-[#52606D]">
-                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F3D2E]" />
-                    Cargando clientes...
-                  </div>
-                ) : clients.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-[#52606D]">
-                    No se encontraron clientes con ese criterio.
-                  </div>
-                ) : (
-                  clients.map((client) => {
-                    const isSelected = client.id === selectedClientId;
-                    const overdue = client.subscriptions
-                      .flatMap((s) => s.installments)
-                      .filter((i) => i.status === "ATRASADO").length;
-
-                    return (
-                      <button
-                        key={client.id}
-                        type="button"
-                        onClick={() => setSelectedClientId(client.id)}
-                        className={`w-full text-left p-4 transition ${
-                          isSelected
-                            ? "bg-[#0F3D2E] text-white"
-                            : "hover:bg-[#FAF8F5]"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-bold text-sm truncate">
-                            {client.name}
-                          </p>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                              isSelected
-                                ? "bg-[#D4AF37] text-[#0F3D2E]"
-                                : "bg-[#0F3D2E]/10 text-[#0F3D2E]"
-                            }`}
-                          >
-                            {client.subscriptions.length} canasta(s)
-                          </span>
-                        </div>
-                        <p
-                          className={`text-xs mt-0.5 truncate ${
-                            isSelected ? "text-[#FAF8F5]/80" : "text-[#52606D]"
-                          }`}
-                        >
-                          C.I. {client.cedula} • {client.email}
-                        </p>
-                        {overdue > 0 && (
-                          <span className="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#C82333] text-white">
-                            {overdue} cuota(s) atrasada(s)
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })
-                )}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#52606D]">
+                <span className="font-bold text-[#0F3D2E]">
+                  {clients.length} cliente(s) •{" "}
+                  {clients.reduce((sum, c) => sum + c.subscriptions.length, 0)}{" "}
+                  canasta(s)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                  Pagado
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-400" />
+                  Pendiente
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C82333]" />
+                  Atrasado
+                </span>
+                <span className="hidden sm:inline text-[11px] italic">
+                  Clic en cualquier mes para registrar pago o ver recibo
+                </span>
               </div>
             </div>
 
-            {/* Right: Selected Client Detail & 11-Month Grids */}
-            <div className="lg:col-span-8 space-y-5">
-              {!selectedClient ? (
-                <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-10 text-center text-sm text-[#52606D]">
-                  Selecciona un cliente de la lista para gestionar sus
-                  suscripciones y registrar pagos.
+            <p className="lg:hidden text-[11px] font-semibold text-[#52606D] px-1">
+              Desliza horizontalmente para ver todos los meses →
+            </p>
+
+            {/* Matrix Table */}
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
+              {loadingClients ? (
+                <div className="p-10 text-center text-xs text-[#52606D]">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F3D2E]" />
+                  Cargando clientes y cuotas...
+                </div>
+              ) : clients.length === 0 ? (
+                <div className="p-10 text-center text-xs text-[#52606D]">
+                  No se encontraron clientes con ese criterio.
                 </div>
               ) : (
-                <>
-                  <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="min-w-0">
-                      <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
-                        {selectedClient.name}
-                      </h2>
-                      <p className="text-xs text-[#52606D] mt-0.5 break-words">
-                        C.I. {selectedClient.cedula} • {selectedClient.email} •{" "}
-                        {selectedClient.phone}
-                      </p>
-                      <p className="text-xs text-[#52606D] break-words">
-                        Dirección: {selectedClient.address}
-                      </p>
-                    </div>
-                    <a
-                      href={buildWhatsappUrl(
-                        `Hola ${selectedClient.name}, te escribimos de INEGO INDUSTRIAS respecto a tu Canasta Navideña 2027.`
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] text-xs font-bold self-start sm:self-auto shrink-0"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      WhatsApp Cliente
-                    </a>
-                  </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="bg-[#0F3D2E] text-white text-xs">
+                        <th className="sm:sticky sm:left-0 z-20 bg-[#0F3D2E] min-w-[200px] px-4 py-3 font-bold uppercase tracking-wider border-r border-[#D4AF37]/30">
+                          Cliente
+                        </th>
+                        <th className="min-w-[210px] px-4 py-3 font-bold uppercase tracking-wider border-r border-white/15">
+                          Combo
+                        </th>
+                        {INSTALLMENT_MONTHS.map((m) => (
+                          <th
+                            key={m.monthNumber}
+                            className="min-w-[92px] px-2 py-3 text-center font-bold uppercase tracking-wider border-r border-white/10 last:border-r-0"
+                          >
+                            {m.monthName}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
 
-                  {selectedClient.subscriptions.length === 0 ? (
-                    <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-8 text-center text-xs text-[#52606D]">
-                      Este cliente aún no tiene suscripciones activas.
-                    </div>
-                  ) : (
-                    selectedClient.subscriptions.map((sub) => {
-                      const paidCount = sub.installments.filter(
-                        (i) => i.status === "PAGADO"
-                      ).length;
+                    <tbody>
+                      {clients.map((client) => {
+                        const overdueCount = client.subscriptions
+                          .flatMap((s) => s.installments)
+                          .filter((i) => i.status === "ATRASADO").length;
 
-                      return (
-                        <div
-                          key={sub.id}
-                          className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden"
-                        >
-                          <div className="bg-[#0F3D2E] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                              <span className="text-[11px] font-mono text-[#D4AF37] font-bold">
-                                {sub.contractCode} • {sub.status}
-                              </span>
-                              <h3 className="font-serif text-lg font-bold">
-                                {sub.combo.name} ({paidCount}/
-                                {sub.combo.totalMonths} pagadas)
-                              </h3>
+                        const whatsappHref = buildWhatsappUrl(
+                          `Hola ${client.name}, te escribimos de INEGO INDUSTRIAS respecto a tu Canasta Navideña 2027.`
+                        );
+
+                        const clientCell = (rowSpan?: number) => (
+                          <td
+                            rowSpan={rowSpan}
+                            className="align-middle sm:sticky sm:left-0 z-10 bg-white px-4 py-3 border-r border-[#0F3D2E]/15"
+                          >
+                            <p className="font-bold text-sm text-[#0F3D2E] leading-snug">
+                              {client.name}
+                            </p>
+                            <p className="text-[11px] text-[#52606D] mt-0.5">
+                              C.I. {client.cedula} • {client.phone}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              <a
+                                href={whatsappHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/30 text-[#0F3D2E] text-[10px] font-bold transition"
+                              >
+                                <MessageCircle className="w-3 h-3 text-[#128C7E]" />
+                                WhatsApp
+                              </a>
+                              {overdueCount > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#C82333] text-white text-[10px] font-bold">
+                                  {overdueCount} atrasada(s)
+                                </span>
+                              )}
                             </div>
-                            <a
-                              href={`/api/subscriptions/${sub.id}/contract-pdf`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
-                            >
-                              <FileText className="w-3.5 h-3.5 text-[#D4AF37]" />
-                              Contrato PDF
-                            </a>
-                          </div>
+                          </td>
+                        );
 
-                          <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3">
-                            {sub.installments.map((inst) => {
-                              const isPaid = inst.status === "PAGADO";
-                              const isOverdue = inst.status === "ATRASADO";
+                        if (client.subscriptions.length === 0) {
+                          return (
+                            <tr
+                              key={client.id}
+                              className="border-t-2 border-[#0F3D2E]/20"
+                            >
+                              {clientCell()}
+                              <td
+                                colSpan={12}
+                                className="px-4 py-4 text-xs text-[#52606D] italic bg-[#FAF8F5]/50"
+                              >
+                                Sin canastas registradas aún
+                              </td>
+                            </tr>
+                          );
+                        }
+
+                        return (
+                          <Fragment key={client.id}>
+                            {client.subscriptions.map((sub, subIdx) => {
+                              const paidCount = sub.installments.filter(
+                                (i) => i.status === "PAGADO"
+                              ).length;
 
                               return (
-                                <button
-                                  key={inst.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setPayTarget({
-                                      clientName: selectedClient.name,
-                                      comboName: sub.combo.name,
-                                      contractCode: sub.contractCode,
-                                      installment: inst,
-                                    });
-                                    setReferenceNumber(
-                                      inst.referenceNumber || ""
-                                    );
-                                  }}
-                                  className={`text-left rounded-xl p-3 border transition cursor-pointer ${
-                                    isPaid
-                                      ? "bg-emerald-50 border-emerald-400 text-emerald-950 hover:bg-emerald-100/70"
-                                      : isOverdue
-                                      ? "bg-red-50 border-[#C82333] text-red-950 hover:bg-red-100/70"
-                                      : "bg-[#FAF8F5] border-slate-200 hover:border-[#D4AF37] hover:bg-white"
-                                  }`}
+                                <tr
+                                  key={sub.id}
+                                  className={
+                                    subIdx === 0
+                                      ? "border-t-2 border-[#0F3D2E]/20"
+                                      : "border-t border-[#0F3D2E]/10"
+                                  }
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-[10px] font-bold uppercase opacity-70">
-                                      Mes {inst.monthNumber}
-                                    </span>
-                                    {isPaid ? (
-                                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                                    ) : isOverdue ? (
-                                      <AlertTriangle className="w-4 h-4 text-[#C82333]" />
-                                    ) : (
-                                      <Clock className="w-4 h-4 text-slate-400" />
-                                    )}
-                                  </div>
-                                  <p className="font-serif font-bold text-sm mt-1">
-                                    {inst.monthName}
-                                  </p>
-                                  <p className="text-xs font-extrabold">
-                                    ${inst.amount.toFixed(2)}
-                                  </p>
-                                  <span
-                                    className={`inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                      isPaid
-                                        ? "bg-emerald-600 text-white"
-                                        : isOverdue
-                                        ? "bg-[#C82333] text-white"
-                                        : "bg-slate-200 text-slate-700"
-                                    }`}
-                                  >
-                                    {isPaid ? "PAGADO" : "Registrar pago"}
-                                  </span>
-                                </button>
+                                  {subIdx === 0 &&
+                                    clientCell(client.subscriptions.length)}
+
+                                  <td className="px-3.5 py-2.5 border-r border-[#0F3D2E]/10 align-middle bg-[#FAF8F5]/60">
+                                    <p className="font-semibold text-xs text-[#0F3D2E] leading-snug">
+                                      {sub.combo.name}
+                                    </p>
+                                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                                      <span className="font-mono font-bold text-[#52606D]">
+                                        {sub.contractCode}
+                                      </span>
+                                      <span className="px-1.5 py-0.5 rounded bg-[#0F3D2E]/10 text-[#0F3D2E] font-bold">
+                                        {paidCount}/{sub.combo.totalMonths}
+                                      </span>
+                                      <a
+                                        href={`/api/subscriptions/${sub.id}/contract-pdf`}
+                                        className="inline-flex items-center gap-1 text-[#0F3D2E] hover:text-[#C82333] font-bold underline underline-offset-2"
+                                      >
+                                        <FileText className="w-3 h-3" />
+                                        Contrato PDF
+                                      </a>
+                                    </div>
+                                  </td>
+
+                                  {INSTALLMENT_MONTHS.map((month) => {
+                                    const inst = sub.installments.find(
+                                      (i) => i.monthNumber === month.monthNumber
+                                    );
+
+                                    if (!inst) {
+                                      return (
+                                        <td
+                                          key={month.monthNumber}
+                                          className="p-1.5 text-center text-[10px] text-slate-400 border-r border-[#0F3D2E]/10 last:border-r-0"
+                                        >
+                                          —
+                                        </td>
+                                      );
+                                    }
+
+                                    const isPaid = inst.status === "PAGADO";
+                                    const isOverdue = inst.status === "ATRASADO";
+
+                                    return (
+                                      <td
+                                        key={inst.id}
+                                        className="p-1.5 border-r border-[#0F3D2E]/10 last:border-r-0 align-middle"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setPayTarget({
+                                              clientName: client.name,
+                                              comboName: sub.combo.name,
+                                              contractCode: sub.contractCode,
+                                              installment: inst,
+                                            });
+                                            setReferenceNumber(
+                                              inst.referenceNumber || ""
+                                            );
+                                          }}
+                                          className={`w-full rounded-lg px-2 py-1.5 border text-center transition cursor-pointer ${
+                                            isPaid
+                                              ? "bg-emerald-100 border-emerald-400 text-emerald-900 hover:bg-emerald-200"
+                                              : isOverdue
+                                              ? "bg-red-100 border-[#C82333] text-[#C82333] hover:bg-red-200"
+                                              : "bg-[#FAF8F5] border-slate-200 text-[#0F3D2E] hover:border-[#D4AF37] hover:bg-amber-50/40"
+                                          }`}
+                                        >
+                                          <span className="flex items-center justify-center gap-1 text-[11px] font-extrabold leading-tight">
+                                            {isPaid && (
+                                              <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                            )}
+                                            {isOverdue && (
+                                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                                            )}
+                                            ${inst.amount.toFixed(2)}
+                                          </span>
+                                          <span className="block text-[9px] font-bold uppercase tracking-wide mt-0.5 opacity-90">
+                                            {isPaid
+                                              ? "Pagado"
+                                              : isOverdue
+                                              ? "Atrasado"
+                                              : "Pagar"}
+                                          </span>
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
                               );
                             })}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </>
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </div>
