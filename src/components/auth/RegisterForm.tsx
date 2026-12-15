@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
   FileSignature,
+  Gift,
   Loader2,
   MailCheck,
   Send,
@@ -19,12 +20,14 @@ import ContractModal from "@/components/ContractModal";
 interface RegisterFormProps {
   combos: CatalogCombo[];
   initialComboCode?: string;
+  initialReferralCode?: string;
   dueDayOfMonth: number;
 }
 
 export default function RegisterForm({
   combos,
   initialComboCode,
+  initialReferralCode,
   dueDayOfMonth,
 }: RegisterFormProps) {
   const router = useRouter();
@@ -42,6 +45,15 @@ export default function RegisterForm({
   const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [selectedComboCode, setSelectedComboCode] = useState(defaultCombo);
+  const [referralCode, setReferralCode] = useState(
+    (initialReferralCode || "").trim().toUpperCase()
+  );
+  const [checkingReferral, setCheckingReferral] = useState(false);
+  const [referralCheck, setReferralCheck] = useState<{
+    valid: boolean;
+    referrerName?: string;
+    error?: string;
+  } | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -58,6 +70,47 @@ export default function RegisterForm({
     [combos, selectedComboCode]
   );
 
+  useEffect(() => {
+    const clean = referralCode.trim().toUpperCase();
+    if (!clean) {
+      setReferralCheck(null);
+      setCheckingReferral(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCheckingReferral(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/referrals/validate?code=${encodeURIComponent(clean)}`
+        );
+        const data = await res.json();
+        if (!cancelled) {
+          setReferralCheck(
+            data.valid
+              ? { valid: true, referrerName: data.referrerName }
+              : { valid: false, error: data.error || "Código inválido." }
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setReferralCheck({
+            valid: false,
+            error: "No se pudo validar el código.",
+          });
+        }
+      } finally {
+        if (!cancelled) setCheckingReferral(false);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [referralCode]);
+
   function handleOpenContract(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -68,6 +121,16 @@ export default function RegisterForm({
     if (!selectedCombo) {
       setError("Selecciona un combo para continuar.");
       return;
+    }
+    if (referralCode.trim()) {
+      if (checkingReferral) {
+        setError("Espera un momento mientras validamos el código de referido.");
+        return;
+      }
+      if (referralCheck && !referralCheck.valid) {
+        setError(referralCheck.error || "El código de referido ingresado no es válido.");
+        return;
+      }
     }
     setModalOpen(true);
   }
@@ -89,6 +152,9 @@ export default function RegisterForm({
           password,
           comboCode: selectedCombo.code,
           contractAccepted: true,
+          ...(referralCode.trim()
+            ? { referralCode: referralCode.trim().toUpperCase() }
+            : {}),
         }),
       });
 
@@ -369,6 +435,44 @@ export default function RegisterForm({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
                   />
                 </div>
+              </div>
+
+              <div className="rounded-xl bg-white border border-[#D4AF37]/40 p-3.5 space-y-2">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F3D2E]">
+                  <Gift className="w-3.5 h-3.5 text-[#C82333]" />
+                  Código de Referido (opcional — solo en tu primera inscripción)
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    maxLength={32}
+                    value={referralCode}
+                    onChange={(e) =>
+                      setReferralCode(e.target.value.toUpperCase())
+                    }
+                    placeholder="Ej. REF-A1B2C3"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#0F3D2E]/20 bg-[#FAF8F5] font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  />
+                  {checkingReferral && (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#0F3D2E] absolute right-3 top-1/2 -translate-y-1/2" />
+                  )}
+                </div>
+                {referralCheck?.valid && (
+                  <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    Código válido — Referido por {referralCheck.referrerName}. ¡Cuando completes 6 cuotas pagadas, ganará 1 pollo en la entrega!
+                  </p>
+                )}
+                {referralCheck && !referralCheck.valid && (
+                  <p className="text-[11px] font-bold text-[#C82333]">
+                    {referralCheck.error}
+                  </p>
+                )}
+                {!referralCheck && (
+                  <p className="text-[11px] text-[#52606D]">
+                    Si un cliente de INEGO te invitó, escribe su código aquí. Aplica únicamente al registrar tu primera canasta.
+                  </p>
+                )}
               </div>
             </div>
 

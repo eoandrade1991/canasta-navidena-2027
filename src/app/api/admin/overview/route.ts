@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { getSystemSettings } from "@/lib/subscriptions";
 import { getDisabledUsersMap } from "@/lib/disabled-users";
+import { getAdminReferralsData } from "@/lib/referrals";
 
 export async function GET() {
   const session = await getSessionUser();
@@ -26,6 +27,7 @@ export async function GET() {
       allPaidPayments,
       pendingQuotes,
       settings,
+      referralsData,
     ] = await Promise.all([
       prisma.user.count({
         where: {
@@ -54,6 +56,7 @@ export async function GET() {
       }),
       prisma.corporateQuote.count({ where: { status: "PENDIENTE" } }),
       getSystemSettings(),
+      getAdminReferralsData(),
     ]);
 
     return NextResponse.json({
@@ -66,6 +69,8 @@ export async function GET() {
         totalRevenue: Number(allPaidPayments._sum.amount || 0),
         overdueInstallments,
         pendingQuotes,
+        totalReferrals: referralsData.summary.totalReferrals,
+        earnedReferralsPending: referralsData.summary.earnedPendingDelivery,
       },
       settings,
     });

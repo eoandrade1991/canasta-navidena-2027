@@ -12,6 +12,7 @@ import {
   DollarSign,
   Download,
   FileText,
+  Gift,
   Loader2,
   LogOut,
   Mail,
@@ -31,6 +32,7 @@ import type {
   DashboardInstallment,
   DashboardSubscription,
 } from "@/components/dashboard/DashboardClient";
+import type { AdminReferralItem, AdminReferralsData } from "@/lib/referrals";
 
 interface AdminKpis {
   totalClients: number;
@@ -41,6 +43,8 @@ interface AdminKpis {
   totalRevenue: number;
   overdueInstallments: number;
   pendingQuotes: number;
+  totalReferrals: number;
+  earnedReferralsPending: number;
 }
 
 interface AdminClientItem {
@@ -139,7 +143,7 @@ export default function AdminDashboardClient({
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
-    "clients" | "disabled" | "quotes" | "recipes" | "settings"
+    "clients" | "disabled" | "referrals" | "quotes" | "recipes" | "settings"
   >("clients");
 
   // Overview & Settings
@@ -152,6 +156,8 @@ export default function AdminDashboardClient({
     totalRevenue: 0,
     overdueInstallments: 0,
     pendingQuotes: 0,
+    totalReferrals: 0,
+    earnedReferralsPending: 0,
   });
   const [dueDayOfMonth, setDueDayOfMonth] = useState(10);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -173,6 +179,22 @@ export default function AdminDashboardClient({
   const [disableTarget, setDisableTarget] = useState<AdminClientItem | null>(null);
   const [disableReason, setDisableReason] = useState("");
   const [updatingUserStatus, setUpdatingUserStatus] = useState(false);
+
+  // Referrals
+  const [referralsSearchQuery, setReferralsSearchQuery] = useState("");
+  const [referralsData, setReferralsData] = useState<AdminReferralsData>({
+    summary: {
+      totalReferrals: 0,
+      inProgressCount: 0,
+      earnedPendingDelivery: 0,
+      deliveredCount: 0,
+    },
+    referrals: [],
+  });
+  const [loadingReferrals, setLoadingReferrals] = useState(false);
+  const [updatingReferralId, setUpdatingReferralId] = useState<string | null>(
+    null
+  );
 
   // Payment modal
   const [payTarget, setPayTarget] = useState<SelectedPayTarget | null>(null);
@@ -276,6 +298,21 @@ export default function AdminDashboardClient({
     }
   }, []);
 
+  const fetchReferrals = useCallback(async (q: string) => {
+    setLoadingReferrals(true);
+    try {
+      const res = await fetch(
+        `/api/admin/referrals?q=${encodeURIComponent(q.trim())}`
+      );
+      if (res.ok) {
+        const data: AdminReferralsData = await res.json();
+        setReferralsData(data);
+      }
+    } finally {
+      setLoadingReferrals(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchOverview();
     fetchClients("");
@@ -284,10 +321,20 @@ export default function AdminDashboardClient({
 
   useEffect(() => {
     if (activeTab === "disabled") fetchDisabledClients(disabledSearchQuery);
+    if (activeTab === "referrals") fetchReferrals(referralsSearchQuery);
     if (activeTab === "quotes") fetchQuotes();
     if (activeTab === "recipes") fetchRecipes();
     if (activeTab === "settings") fetchSmtpConfig();
-  }, [activeTab, disabledSearchQuery, fetchDisabledClients, fetchQuotes, fetchRecipes, fetchSmtpConfig]);
+  }, [
+    activeTab,
+    disabledSearchQuery,
+    referralsSearchQuery,
+    fetchDisabledClients,
+    fetchReferrals,
+    fetchQuotes,
+    fetchRecipes,
+    fetchSmtpConfig,
+  ]);
 
   // Debounced client search
   useEffect(() => {
@@ -324,6 +371,7 @@ export default function AdminDashboardClient({
           fetchOverview(),
           fetchClients(searchQuery),
           fetchDisabledClients(disabledSearchQuery),
+          fetchReferrals(referralsSearchQuery),
         ]);
       }
     } catch {
@@ -353,12 +401,46 @@ export default function AdminDashboardClient({
           fetchOverview(),
           fetchClients(searchQuery),
           fetchDisabledClients(disabledSearchQuery),
+          fetchReferrals(referralsSearchQuery),
         ]);
       }
     } catch {
       showToast("error", "Error de conexión al reactivar cliente.");
     } finally {
       setUpdatingUserStatus(false);
+    }
+  }
+
+  async function handleToggleReferralDelivery(
+    referral: AdminReferralItem,
+    delivered: boolean
+  ) {
+    setUpdatingReferralId(referral.id);
+    try {
+      const res = await fetch(`/api/admin/referrals/${referral.id}/deliver`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delivered }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo actualizar la entrega.");
+      } else {
+        showToast(
+          "success",
+          delivered
+            ? `Entrega de 1 pollo confirmada para ${referral.referrer.name}.`
+            : `Entrega revertida para ${referral.referrer.name}.`
+        );
+        await Promise.all([
+          fetchReferrals(referralsSearchQuery),
+          fetchOverview(),
+        ]);
+      }
+    } catch {
+      showToast("error", "Error de conexión al actualizar el referido.");
+    } finally {
+      setUpdatingReferralId(null);
     }
   }
 
@@ -389,6 +471,7 @@ export default function AdminDashboardClient({
         await Promise.all([
           fetchClients(searchQuery),
           fetchDisabledClients(disabledSearchQuery),
+          fetchReferrals(referralsSearchQuery),
           fetchOverview(),
         ]);
       }
@@ -979,6 +1062,11 @@ export default function AdminDashboardClient({
                 icon: UserX,
               },
               {
+                id: "referrals",
+                label: `Referidos (${kpis.earnedReferralsPending})`,
+                icon: Gift,
+              },
+              {
                 id: "quotes",
                 label: `Corporativas (${kpis.pendingQuotes})`,
                 icon: Building2,
@@ -1095,7 +1183,239 @@ export default function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB 2: CORPORATE QUOTES */}
+        {/* TAB 3: REFERRALS */}
+        {activeTab === "referrals" && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-4 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#52606D]">
+                  Total Referidos
+                </p>
+                <p className="text-2xl font-extrabold text-[#0F3D2E] mt-1">
+                  {referralsData.summary.totalReferrals}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-4 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#52606D]">
+                  En Progreso (&lt;6 cuotas)
+                </p>
+                <p className="text-2xl font-extrabold text-amber-600 mt-1">
+                  {referralsData.summary.inProgressCount}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-4 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#52606D]">
+                  Pollos Ganados (Por Entregar)
+                </p>
+                <p className="text-2xl font-extrabold text-[#C82333] mt-1">
+                  {referralsData.summary.earnedPendingDelivery}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-4 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#52606D]">
+                  Pollos Entregados
+                </p>
+                <p className="text-2xl font-extrabold text-emerald-700 mt-1">
+                  {referralsData.summary.deliveredCount}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-[#0F3D2E]/15 shadow-sm">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-[#52606D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={referralsSearchQuery}
+                  onChange={(e) => setReferralsSearchQuery(e.target.value)}
+                  placeholder="Buscar por referente, referido, cédula o código..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                />
+              </div>
+              <p className="text-xs text-[#52606D]">
+                Requisito: <strong className="text-[#0F3D2E]">6 cuotas pagadas</strong> en la primera canasta del referido y referente activo.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
+              {loadingReferrals ? (
+                <div className="p-10 text-center text-xs text-[#52606D]">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F3D2E]" />
+                  Cargando programa de referidos...
+                </div>
+              ) : referralsData.referrals.length === 0 ? (
+                <div className="p-10 text-center text-xs text-[#52606D]">
+                  Todavía no hay clientes registrados con código de referido.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="bg-[#0F3D2E] text-white text-xs">
+                        <th className="px-4 py-3 font-bold uppercase tracking-wider">
+                          Referente (Quien invitó)
+                        </th>
+                        <th className="px-4 py-3 font-bold uppercase tracking-wider">
+                          Referido (1ra Canasta)
+                        </th>
+                        <th className="px-4 py-3 font-bold uppercase tracking-wider">
+                          Progreso (6 cuotas)
+                        </th>
+                        <th className="px-4 py-3 font-bold uppercase tracking-wider">
+                          Estado del Premio
+                        </th>
+                        <th className="px-4 py-3 font-bold uppercase tracking-wider text-right">
+                          Acción
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0F3D2E]/10 text-xs">
+                      {referralsData.referrals.map((ref) => {
+                        const pct = Math.min(
+                          100,
+                          Math.round(
+                            (ref.paidInstallments / ref.requiredInstallments) *
+                              100
+                          )
+                        );
+                        return (
+                          <tr key={ref.id} className="hover:bg-[#FAF8F5]/70">
+                            <td className="px-4 py-3 align-middle">
+                              <p className="font-bold text-sm text-[#0F3D2E]">
+                                {ref.referrer.name}
+                              </p>
+                              <p className="text-[11px] text-[#52606D]">
+                                C.I. {ref.referrer.cedula} • Código{" "}
+                                <span className="font-mono font-bold text-[#0F3D2E]">
+                                  {ref.codeUsed}
+                                </span>
+                              </p>
+                              {ref.referrer.disabled && (
+                                <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
+                                  Referente inhabilitado
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-3 align-middle">
+                              <p className="font-bold text-sm text-[#0F3D2E]">
+                                {ref.referred.name}
+                              </p>
+                              <p className="text-[11px] text-[#52606D]">
+                                C.I. {ref.referred.cedula} •{" "}
+                                {ref.firstSubscription
+                                  ? `${ref.firstSubscription.comboName} (${ref.firstSubscription.contractCode})`
+                                  : "Sin suscripción"}
+                              </p>
+                            </td>
+
+                            <td className="px-4 py-3 align-middle min-w-[160px]">
+                              <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                                <span className="text-[#0F3D2E]">
+                                  {Math.min(
+                                    ref.paidInstallments,
+                                    ref.requiredInstallments
+                                  )}
+                                  /{ref.requiredInstallments} cuotas
+                                </span>
+                                <span className="text-[#52606D]">{pct}%</span>
+                              </div>
+                              <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    ref.paidInstallments >=
+                                    ref.requiredInstallments
+                                      ? "bg-emerald-600"
+                                      : "bg-[#D4AF37]"
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3 align-middle">
+                              {ref.status === "ENTREGADO" ? (
+                                <div className="space-y-0.5">
+                                  <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold">
+                                    Entregado ({ref.rewardItem})
+                                  </span>
+                                  {ref.rewardDeliveredAt && (
+                                    <p className="text-[10px] text-[#52606D]">
+                                      {new Date(
+                                        ref.rewardDeliveredAt
+                                      ).toLocaleDateString("es-EC", {
+                                        day: "2-digit",
+                                        month: "short",
+                                        year: "numeric",
+                                      })}
+                                    </p>
+                                  )}
+                                </div>
+                              ) : ref.status === "GANADO" ? (
+                                <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold">
+                                  ¡Pollo ganado! Listo para entregar
+                                </span>
+                              ) : ref.status === "REFERENTE_INHABILITADO" ? (
+                                <span className="inline-block px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
+                                  Referente inhabilitado
+                                </span>
+                              ) : ref.status === "REFERIDO_INHABILITADO" ? (
+                                <span className="inline-block px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
+                                  Referido inhabilitado
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                  En progreso
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-3 align-middle text-right">
+                              {ref.status === "GANADO" ? (
+                                <button
+                                  type="button"
+                                  disabled={updatingReferralId === ref.id}
+                                  onClick={() =>
+                                    handleToggleReferralDelivery(ref, true)
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-[11px] font-semibold transition"
+                                >
+                                  {updatingReferralId === ref.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Gift className="w-3.5 h-3.5" />
+                                  )}
+                                  Marcar Pollo Entregado
+                                </button>
+                              ) : ref.status === "ENTREGADO" ? (
+                                <button
+                                  type="button"
+                                  disabled={updatingReferralId === ref.id}
+                                  onClick={() =>
+                                    handleToggleReferralDelivery(ref, false)
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#0F3D2E]/20 hover:bg-slate-100 disabled:opacity-60 text-[#52606D] text-[11px] font-semibold transition"
+                                >
+                                  Revertir
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-[#52606D] italic">
+                                  Pendiente
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: CORPORATE QUOTES */}
         {activeTab === "quotes" && (
           <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
             <div className="px-4 py-4 sm:px-6 border-b border-[#0F3D2E]/10 flex flex-wrap items-center justify-between gap-2">

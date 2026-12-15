@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveCombos } from "@/lib/catalog";
 import { getSystemSettings } from "@/lib/subscriptions";
 import { isUserDisabled } from "@/lib/disabled-users";
+import { getClientReferralSummary } from "@/lib/referrals";
 import DashboardClient, {
   DashboardSubscription,
 } from "@/components/dashboard/DashboardClient";
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
     redirect("/login?disabled=1");
   }
 
-  const [subscriptions, combos, settings] = await Promise.all([
+  const [subscriptions, combos, settings, referralSummary] = await Promise.all([
     prisma.subscription.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
@@ -50,6 +51,7 @@ export default async function DashboardPage() {
     }),
     getActiveCombos(),
     getSystemSettings(),
+    getClientReferralSummary(user.id),
   ]);
 
   const formattedSubs: DashboardSubscription[] = subscriptions.map((sub) => ({
@@ -85,6 +87,7 @@ export default async function DashboardPage() {
     <DashboardClient
       user={user}
       initialSubscriptions={formattedSubs}
+      initialReferralSummary={referralSummary}
       combos={combos}
       dueDayOfMonth={settings.dueDayOfMonth}
     />

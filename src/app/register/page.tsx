@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ combo?: string }>;
+  searchParams: Promise<{ combo?: string; ref?: string }>;
 }) {
   const params = await searchParams;
   const combos = await getActiveCombos();
@@ -24,6 +24,7 @@ export default async function RegisterPage({
     <RegisterForm
       combos={combos}
       initialComboCode={params.combo}
+      initialReferralCode={params.ref}
       dueDayOfMonth={dueDayOfMonth}
     />
   );

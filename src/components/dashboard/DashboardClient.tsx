@@ -12,16 +12,19 @@ import {
   Copy,
   Download,
   FileText,
+  Gift,
   Landmark,
   LogOut,
   MessageCircle,
   PlusCircle,
+  Share2,
   Shield,
   ShoppingBasket,
   Sparkles,
   X,
 } from "lucide-react";
 import type { CatalogCombo } from "@/lib/catalog";
+import type { ClientReferralSummary } from "@/lib/referrals";
 import {
   BANK_ACCOUNTS,
   COMPANY_INFO,
@@ -74,6 +77,7 @@ export interface DashboardUser {
 interface DashboardClientProps {
   user: DashboardUser;
   initialSubscriptions: DashboardSubscription[];
+  initialReferralSummary: ClientReferralSummary;
   combos: CatalogCombo[];
   dueDayOfMonth: number;
 }
@@ -81,12 +85,19 @@ interface DashboardClientProps {
 export default function DashboardClient({
   user,
   initialSubscriptions,
+  initialReferralSummary,
   combos,
   dueDayOfMonth,
 }: DashboardClientProps) {
   const router = useRouter();
   const [subscriptions, setSubscriptions] =
     useState<DashboardSubscription[]>(initialSubscriptions);
+  const [referralSummary, setReferralSummary] = useState<ClientReferralSummary>(
+    initialReferralSummary
+  );
+  const [copiedReferral, setCopiedReferral] = useState<"code" | "link" | null>(
+    null
+  );
 
   // Modals
   const [bankModalOpen, setBankModalOpen] = useState(false);
@@ -116,11 +127,31 @@ export default function DashboardClient({
   ).length;
 
   async function refreshSubscriptions() {
-    const res = await fetch("/api/subscriptions");
-    if (res.ok) {
-      const data = await res.json();
+    const [subsRes, refRes] = await Promise.all([
+      fetch("/api/subscriptions"),
+      fetch("/api/referrals/me"),
+    ]);
+    if (subsRes.ok) {
+      const data = await subsRes.json();
       setSubscriptions(data.subscriptions || []);
     }
+    if (refRes.ok) {
+      const refData = await refRes.json();
+      setReferralSummary(refData);
+    }
+  }
+
+  function handleCopyReferral(kind: "code" | "link") {
+    if (!referralSummary.code) return;
+    const text =
+      kind === "code"
+        ? referralSummary.code
+        : `${window.location.origin}/register?ref=${encodeURIComponent(
+            referralSummary.code
+          )}`;
+    navigator.clipboard.writeText(text);
+    setCopiedReferral(kind);
+    setTimeout(() => setCopiedReferral(null), 2000);
   }
 
   async function handleConfirmNewSubscription() {
@@ -518,6 +549,228 @@ export default function DashboardClient({
             })}
           </div>
         )}
+
+        {/* Referral Program Card */}
+        <section className="rounded-2xl bg-white border border-[#D4AF37]/50 shadow-sm overflow-hidden">
+          <div className="bg-gradient-to-r from-[#0F3D2E] to-[#185A44] px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#D4AF37]/40">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center shrink-0">
+                <Gift className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[#D4AF37] font-bold">
+                  Programa de Referidos 2027
+                </p>
+                <h2 className="font-serif text-lg sm:text-xl font-bold text-white">
+                  ¡Invita amigos y gana 1 Pollo por cada referido!
+                </h2>
+              </div>
+            </div>
+
+            {referralSummary.eligible && referralSummary.earnedChickens > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#D4AF37] text-[#0F3D2E] text-xs font-extrabold self-start sm:self-auto">
+                <CheckCircle2 className="w-4 h-4" />
+                {referralSummary.earnedChickens} Pollo(s) ganado(s)
+              </span>
+            )}
+          </div>
+
+          <div className="p-5 sm:p-6 space-y-5">
+            {!referralSummary.eligible || !referralSummary.code ? (
+              <p className="text-xs sm:text-sm text-[#52606D]">
+                Tu código único de referido se activará automáticamente en cuanto
+                registres tu primera canasta navideña.
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/15 p-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-[#0F3D2E]">
+                      Tu Código de Referido Único
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xl sm:text-2xl font-extrabold tracking-wider text-[#0F3D2E] bg-white px-3.5 py-1.5 rounded-xl border border-[#D4AF37]/60">
+                        {referralSummary.code}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyReferral("code")}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#0F3D2E]/20 bg-white hover:bg-[#0F3D2E]/5 text-xs font-semibold text-[#0F3D2E] transition"
+                      >
+                        {copiedReferral === "code" ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedReferral === "code" ? "¡Copiado!" : "Copiar código"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyReferral("link")}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#0F3D2E]/20 bg-white hover:bg-[#0F3D2E]/5 text-xs font-semibold text-[#0F3D2E] transition"
+                      >
+                        {copiedReferral === "link" ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Share2 className="w-3.5 h-3.5" />
+                        )}
+                        {copiedReferral === "link"
+                          ? "¡Enlace copiado!"
+                          : "Copiar enlace"}
+                      </button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(
+                          `¡Hola! Te invito a reservar tu Canasta Navideña 2027 en INEGO INDUSTRIAS con 11 mensualidades cómodas. Regístrate por primera vez usando mi código ${referralSummary.code} en este enlace: ${
+                            typeof window !== "undefined"
+                              ? window.location.origin
+                              : ""
+                          }/register?ref=${referralSummary.code}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        Compartir por WhatsApp
+                      </a>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-[#52606D] max-w-md leading-relaxed">
+                    Comparte tu código con personas nuevas. Cuando tu referido
+                    se inscriba por primera vez y pague{" "}
+                    <strong className="text-[#0F3D2E]">6 cuotas</strong> de su
+                    primera canasta, recibirás{" "}
+                    <strong className="text-[#C82333]">1 pollo</strong> al
+                    momento de la entrega de tu canasta (válido solo con la
+                    primera canasta de cada usuario distinto).
+                  </p>
+                </div>
+
+                {/* Stats summary */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/10 p-3">
+                    <p className="text-[11px] font-semibold text-[#52606D]">
+                      Personas Referidas
+                    </p>
+                    <p className="text-xl font-extrabold text-[#0F3D2E] mt-0.5">
+                      {referralSummary.totalReferrals}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/10 p-3">
+                    <p className="text-[11px] font-semibold text-[#52606D]">
+                      Pollos Ganados
+                    </p>
+                    <p className="text-xl font-extrabold text-emerald-700 mt-0.5">
+                      {referralSummary.earnedChickens}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/10 p-3">
+                    <p className="text-[11px] font-semibold text-[#52606D]">
+                      Por Entregar
+                    </p>
+                    <p className="text-xl font-extrabold text-[#C82333] mt-0.5">
+                      {referralSummary.pendingChickens}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/10 p-3">
+                    <p className="text-[11px] font-semibold text-[#52606D]">
+                      Entregados
+                    </p>
+                    <p className="text-xl font-extrabold text-[#0F3D2E] mt-0.5">
+                      {referralSummary.deliveredChickens}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Referred list */}
+                {referralSummary.referrals.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F3D2E]">
+                      Detalle de tus referidos
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {referralSummary.referrals.map((ref) => {
+                        const pct = Math.min(
+                          100,
+                          Math.round(
+                            (ref.paidInstallments / ref.requiredInstallments) *
+                              100
+                          )
+                        );
+                        return (
+                          <div
+                            key={ref.id}
+                            className="rounded-xl border border-[#0F3D2E]/15 p-3.5 bg-[#FAF8F5]/60 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-bold text-sm text-[#0F3D2E] truncate">
+                                  {ref.referredName}
+                                </p>
+                                <p className="text-[11px] text-[#52606D] truncate">
+                                  {ref.comboName} • {ref.contractCode}
+                                </p>
+                              </div>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                  ref.status === "ENTREGADO"
+                                    ? "bg-emerald-700 text-white"
+                                    : ref.status === "GANADO"
+                                    ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                                    : ref.status === "REFERIDO_INHABILITADO" ||
+                                      ref.status === "REFERENTE_INHABILITADO"
+                                    ? "bg-slate-200 text-slate-700"
+                                    : "bg-amber-100 text-amber-900"
+                                }`}
+                              >
+                                {ref.status === "ENTREGADO"
+                                  ? "Pollo entregado"
+                                  : ref.status === "GANADO"
+                                  ? "¡Pollo ganado!"
+                                  : ref.status === "REFERIDO_INHABILITADO"
+                                  ? "Referido inhabilitado"
+                                  : ref.status === "REFERENTE_INHABILITADO"
+                                  ? "Cuenta inhabilitada"
+                                  : "En progreso"}
+                              </span>
+                            </div>
+
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-[#52606D]">
+                                  Cuotas primera canasta
+                                </span>
+                                <span className="font-bold text-[#0F3D2E]">
+                                  {Math.min(
+                                    ref.paidInstallments,
+                                    ref.requiredInstallments
+                                  )}
+                                  /{ref.requiredInstallments} pagadas
+                                </span>
+                              </div>
+                              <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all ${
+                                    ref.paidInstallments >=
+                                    ref.requiredInstallments
+                                      ? "bg-emerald-600"
+                                      : "bg-[#D4AF37]"
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
       </main>
 
       {/* Bank Accounts Modal */}

@@ -176,3 +176,27 @@ model DisabledUser {
 
   @@map("disabled_users")
 }
+
+model ReferralCode {
+  userId    String   @id @db.VarChar(191)
+  code      String   @unique @db.VarChar(32)
+  createdAt DateTime @default(now())
+
+  @@map("referral_codes")
+}
+
+model Referral {
+  id                  String    @id @default(cuid())
+  referrerUserId      String    @db.VarChar(191)
+  referredUserId      String    @unique @db.VarChar(191)
+  firstSubscriptionId String    @unique @db.VarChar(191)
+  codeUsed            String    @db.VarChar(32)
+  rewardItem          String    @default("1 Pollo navideño") @db.VarChar(120)
+  rewardDeliveredAt   DateTime?
+  deliveredBy         String?   @db.VarChar(191)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([referrerUserId])
+  @@map("referrals")
+}

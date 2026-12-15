@@ -13,6 +13,11 @@ import {
   sendAccountVerificationEmail,
   sendWelcomeContractEmail,
 } from "@/lib/mailer";
+import {
+  getOrCreateReferralCode,
+  registerReferral,
+  validateReferralCode,
+} from "@/lib/referrals";
 
 const registerSchema = z.object({
   name: z.string().trim().min(3, "Ingresa tu nombre completo"),
@@ -29,6 +34,7 @@ const registerSchema = z.object({
     .min(6, "La contraseña debe tener al menos 6 caracteres"),
   comboCode: z.string().trim().optional(),
   contractAccepted: z.boolean().optional(),
+  referralCode: z.string().trim().max(32).optional(),
 });
 
 export async function POST(request: Request) {
@@ -52,6 +58,7 @@ export async function POST(request: Request) {
       password,
       comboCode,
       contractAccepted,
+      referralCode,
     } = parsed.data;
 
     if (comboCode && !contractAccepted) {
@@ -62,6 +69,39 @@ export async function POST(request: Request) {
         },
         { status: 400 }
       );
+    }
+
+    const cleanReferralCode = (referralCode || "").trim();
+    let validatedReferral: {
+      referrerUserId: string;
+      referrerName: string;
+      code: string;
+    } | null = null;
+
+    if (cleanReferralCode) {
+      if (!comboCode) {
+        return NextResponse.json(
+          {
+            error: "Para usar un código de referido debes elegir tu primer combo.",
+          },
+          { status: 400 }
+        );
+      }
+      const refCheck = await validateReferralCode(cleanReferralCode, {
+        email,
+        cedula,
+      });
+      if (!refCheck.valid) {
+        return NextResponse.json(
+          { error: refCheck.error },
+          { status: 400 }
+        );
+      }
+      validatedReferral = {
+        referrerUserId: refCheck.referrerUserId,
+        referrerName: refCheck.referrerName,
+        code: refCheck.code,
+      };
     }
 
     const existingEmail = await prisma.user.findUnique({ where: { email } });
@@ -101,6 +141,17 @@ export async function POST(request: Request) {
         comboIdentifier: comboCode,
       });
       createdSubscription = result.subscription;
+
+      if (validatedReferral) {
+        await registerReferral({
+          referrerUserId: validatedReferral.referrerUserId,
+          referredUserId: user.id,
+          firstSubscriptionId: createdSubscription.id,
+          codeUsed: validatedReferral.code,
+        });
+      }
+
+      await getOrCreateReferralCode(user.id);
 
       const monthlyPrice = Number(createdSubscription.combo.monthlyPrice);
       await sendWelcomeContractEmail({
