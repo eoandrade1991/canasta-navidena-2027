@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { isUserDisabled } from "@/lib/disabled-users";
 import { createSubscriptionWithInstallments } from "@/lib/subscriptions";
 import { formatDateTimeEcuador } from "@/lib/contract";
 import { sendWelcomeContractEmail } from "@/lib/mailer";
@@ -17,6 +18,12 @@ export async function GET() {
   const session = await getSessionUser();
   if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+  if (session.role !== "ADMIN" && (await isUserDisabled(session.userId))) {
+    return NextResponse.json(
+      { error: "Tu cuenta está inhabilitada.", code: "ACCOUNT_DISABLED" },
+      { status: 403 }
+    );
   }
 
   try {
@@ -78,6 +85,12 @@ export async function POST(request: Request) {
   const session = await getSessionUser();
   if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+  if (session.role !== "ADMIN" && (await isUserDisabled(session.userId))) {
+    return NextResponse.json(
+      { error: "Tu cuenta está inhabilitada.", code: "ACCOUNT_DISABLED" },
+      { status: 403 }
+    );
   }
 
   try {

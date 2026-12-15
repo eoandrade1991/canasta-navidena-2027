@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { getSystemSettings } from "@/lib/subscriptions";
+import { getDisabledUsersMap } from "@/lib/disabled-users";
 
 export async function GET() {
   const session = await getSessionUser();
@@ -14,6 +15,9 @@ export async function GET() {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
+    const disabledMap = await getDisabledUsersMap();
+    const disabledIds = Array.from(disabledMap.keys());
+
     const [
       totalClients,
       activeSubscriptions,
@@ -23,9 +27,19 @@ export async function GET() {
       pendingQuotes,
       settings,
     ] = await Promise.all([
-      prisma.user.count({ where: { role: "CLIENTE" } }),
+      prisma.user.count({
+        where: {
+          role: "CLIENTE",
+          ...(disabledIds.length > 0 ? { id: { notIn: disabledIds } } : {}),
+        },
+      }),
       prisma.subscription.count({ where: { status: "ACTIVA" } }),
-      prisma.installment.count({ where: { status: "ATRASADO" } }),
+      prisma.installment.count({
+        where: {
+          status: "ATRASADO",
+          subscription: { status: "ACTIVA" },
+        },
+      }),
       prisma.installment.aggregate({
         where: {
           status: "PAGADO",
@@ -45,6 +59,7 @@ export async function GET() {
     return NextResponse.json({
       kpis: {
         totalClients,
+        disabledClients: disabledIds.length,
         activeSubscriptions,
         monthlyRevenue: Number(monthlyPayments._sum.amount || 0),
         monthlyPaymentsCount: monthlyPayments._count.id,

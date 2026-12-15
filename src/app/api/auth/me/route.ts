@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isUserDisabled } from "@/lib/disabled-users";
 
 export async function GET() {
   const session = await getSessionUser();
@@ -25,6 +26,13 @@ export async function GET() {
 
     if (!user) {
       return NextResponse.json({ user: null }, { status: 401 });
+    }
+
+    if (user.role !== "ADMIN" && (await isUserDisabled(user.id))) {
+      return NextResponse.json(
+        { user: null, code: "ACCOUNT_DISABLED" },
+        { status: 403 }
+      );
     }
 
     return NextResponse.json({ user });

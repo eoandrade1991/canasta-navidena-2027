@@ -21,7 +21,9 @@ import {
   Settings,
   ShoppingBasket,
   Sparkles,
+  UserCheck,
   Users,
+  UserX,
   X,
 } from "lucide-react";
 import { buildWhatsappUrl, INSTALLMENT_MONTHS } from "@/lib/constants";
@@ -32,6 +34,7 @@ import type {
 
 interface AdminKpis {
   totalClients: number;
+  disabledClients: number;
   activeSubscriptions: number;
   monthlyRevenue: number;
   monthlyPaymentsCount: number;
@@ -48,6 +51,8 @@ interface AdminClientItem {
   cedula: string;
   address: string;
   createdAt: string;
+  disabledAt?: string | null;
+  disabledReason?: string | null;
   subscriptions: DashboardSubscription[];
 }
 
@@ -134,12 +139,13 @@ export default function AdminDashboardClient({
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
-    "clients" | "quotes" | "recipes" | "settings"
+    "clients" | "disabled" | "quotes" | "recipes" | "settings"
   >("clients");
 
   // Overview & Settings
   const [kpis, setKpis] = useState<AdminKpis>({
     totalClients: 0,
+    disabledClients: 0,
     activeSubscriptions: 0,
     monthlyRevenue: 0,
     monthlyPaymentsCount: 0,
@@ -159,6 +165,14 @@ export default function AdminDashboardClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [clients, setClients] = useState<AdminClientItem[]>([]);
   const [loadingClients, setLoadingClients] = useState(true);
+
+  // Disabled clients
+  const [disabledSearchQuery, setDisabledSearchQuery] = useState("");
+  const [disabledClients, setDisabledClients] = useState<AdminClientItem[]>([]);
+  const [loadingDisabledClients, setLoadingDisabledClients] = useState(false);
+  const [disableTarget, setDisableTarget] = useState<AdminClientItem | null>(null);
+  const [disableReason, setDisableReason] = useState("");
+  const [updatingUserStatus, setUpdatingUserStatus] = useState(false);
 
   // Payment modal
   const [payTarget, setPayTarget] = useState<SelectedPayTarget | null>(null);
@@ -205,7 +219,7 @@ export default function AdminDashboardClient({
     setLoadingClients(true);
     try {
       const res = await fetch(
-        `/api/admin/clients?q=${encodeURIComponent(q.trim())}`
+        `/api/admin/clients?status=active&q=${encodeURIComponent(q.trim())}`
       );
       if (res.ok) {
         const data = await res.json();
@@ -214,6 +228,22 @@ export default function AdminDashboardClient({
       }
     } finally {
       setLoadingClients(false);
+    }
+  }, []);
+
+  const fetchDisabledClients = useCallback(async (q: string) => {
+    setLoadingDisabledClients(true);
+    try {
+      const res = await fetch(
+        `/api/admin/clients?status=disabled&q=${encodeURIComponent(q.trim())}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const list: AdminClientItem[] = data.clients || [];
+        setDisabledClients(list);
+      }
+    } finally {
+      setLoadingDisabledClients(false);
     }
   }, []);
 
@@ -253,10 +283,11 @@ export default function AdminDashboardClient({
   }, [fetchOverview, fetchClients, fetchSmtpConfig]);
 
   useEffect(() => {
+    if (activeTab === "disabled") fetchDisabledClients(disabledSearchQuery);
     if (activeTab === "quotes") fetchQuotes();
     if (activeTab === "recipes") fetchRecipes();
     if (activeTab === "settings") fetchSmtpConfig();
-  }, [activeTab, fetchQuotes, fetchRecipes, fetchSmtpConfig]);
+  }, [activeTab, disabledSearchQuery, fetchDisabledClients, fetchQuotes, fetchRecipes, fetchSmtpConfig]);
 
   // Debounced client search
   useEffect(() => {
@@ -265,6 +296,71 @@ export default function AdminDashboardClient({
     }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery, fetchClients]);
+
+  async function handleDisableClient(e: React.FormEvent) {
+    e.preventDefault();
+    if (!disableTarget) return;
+    setUpdatingUserStatus(true);
+    try {
+      const res = await fetch(`/api/admin/clients/${disableTarget.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "disable",
+          reason: disableReason.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo inhabilitar el cliente.");
+      } else {
+        showToast(
+          "success",
+          `${disableTarget.name} fue movido a Inhabilitados. Su historial se mantiene guardado.`
+        );
+        setDisableTarget(null);
+        setDisableReason("");
+        await Promise.all([
+          fetchOverview(),
+          fetchClients(searchQuery),
+          fetchDisabledClients(disabledSearchQuery),
+        ]);
+      }
+    } catch {
+      showToast("error", "Error de conexión al inhabilitar cliente.");
+    } finally {
+      setUpdatingUserStatus(false);
+    }
+  }
+
+  async function handleReactivateClient(client: AdminClientItem) {
+    setUpdatingUserStatus(true);
+    try {
+      const res = await fetch(`/api/admin/clients/${client.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "enable" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo reactivar el cliente.");
+      } else {
+        showToast(
+          "success",
+          `${client.name} fue reactivado y regresó a Clientes y Pagos.`
+        );
+        await Promise.all([
+          fetchOverview(),
+          fetchClients(searchQuery),
+          fetchDisabledClients(disabledSearchQuery),
+        ]);
+      }
+    } catch {
+      showToast("error", "Error de conexión al reactivar cliente.");
+    } finally {
+      setUpdatingUserStatus(false);
+    }
+  }
 
   async function handleRecordPayment(e: React.FormEvent) {
     e.preventDefault();
@@ -290,7 +386,11 @@ export default function AdminDashboardClient({
         );
         setPayTarget(null);
         setReferenceNumber("");
-        await Promise.all([fetchClients(searchQuery), fetchOverview()]);
+        await Promise.all([
+          fetchClients(searchQuery),
+          fetchDisabledClients(disabledSearchQuery),
+          fetchOverview(),
+        ]);
       }
     } catch {
       showToast("error", "Error de conexión al registrar el pago.");
@@ -475,6 +575,268 @@ export default function AdminDashboardClient({
     router.refresh();
   }
 
+  function renderClientsMatrix(
+    list: AdminClientItem[],
+    isLoading: boolean,
+    mode: "active" | "disabled"
+  ) {
+    return (
+      <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
+        {isLoading ? (
+          <div className="p-10 text-center text-xs text-[#52606D]">
+            <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F3D2E]" />
+            {mode === "disabled"
+              ? "Cargando clientes inhabilitados..."
+              : "Cargando clientes y cuotas..."}
+          </div>
+        ) : list.length === 0 ? (
+          <div className="p-10 text-center text-xs text-[#52606D]">
+            {mode === "disabled"
+              ? "No hay clientes inhabilitados registrados."
+              : "No se encontraron clientes con ese criterio."}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="bg-[#0F3D2E] text-white text-xs">
+                  <th className="sm:sticky sm:left-0 z-20 bg-[#0F3D2E] min-w-[220px] px-4 py-3 font-bold uppercase tracking-wider border-r border-[#D4AF37]/30">
+                    Cliente
+                  </th>
+                  <th className="min-w-[210px] px-4 py-3 font-bold uppercase tracking-wider border-r border-white/15">
+                    Combo
+                  </th>
+                  {INSTALLMENT_MONTHS.map((m) => (
+                    <th
+                      key={m.monthNumber}
+                      className="min-w-[92px] px-2 py-3 text-center font-bold uppercase tracking-wider border-r border-white/10 last:border-r-0"
+                    >
+                      {m.monthName}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody>
+                {list.map((client) => {
+                  const overdueCount = client.subscriptions
+                    .flatMap((s) => s.installments)
+                    .filter((i) => i.status === "ATRASADO").length;
+
+                  const whatsappHref = buildWhatsappUrl(
+                    `Hola ${client.name}, te escribimos de INEGO INDUSTRIAS respecto a tu Canasta Navideña 2027.`
+                  );
+
+                  const disabledDateLabel = client.disabledAt
+                    ? new Date(client.disabledAt).toLocaleDateString("es-EC", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : null;
+
+                  const clientCell = (rowSpan?: number) => (
+                    <td
+                      rowSpan={rowSpan}
+                      className="align-middle sm:sticky sm:left-0 z-10 bg-white px-4 py-3 border-r border-[#0F3D2E]/15"
+                    >
+                      <p className="font-bold text-sm text-[#0F3D2E] leading-snug">
+                        {client.name}
+                      </p>
+                      <p className="text-[11px] text-[#52606D] mt-0.5">
+                        C.I. {client.cedula} • {client.phone}
+                      </p>
+                      {mode === "disabled" && (
+                        <div className="mt-1.5 space-y-0.5 text-[10px]">
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold">
+                            Inhabilitado
+                            {disabledDateLabel ? `: ${disabledDateLabel}` : ""}
+                          </span>
+                          {client.disabledReason && (
+                            <p className="text-[#52606D] italic leading-snug max-w-[210px]">
+                              Motivo: {client.disabledReason}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <a
+                          href={whatsappHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/30 text-[#0F3D2E] text-[10px] font-bold transition"
+                        >
+                          <MessageCircle className="w-3 h-3 text-[#128C7E]" />
+                          WhatsApp
+                        </a>
+                        {mode === "active" && overdueCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#C82333] text-white text-[10px] font-bold">
+                            {overdueCount} atrasada(s)
+                          </span>
+                        )}
+                        {mode === "active" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDisableTarget(client);
+                              setDisableReason("");
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#C82333]/10 hover:bg-[#C82333]/20 text-[#C82333] text-[10px] font-bold transition"
+                          >
+                            <UserX className="w-3 h-3" />
+                            Inhabilitar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={updatingUserStatus}
+                            onClick={() => handleReactivateClient(client)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 disabled:opacity-60 text-emerald-800 text-[10px] font-bold transition"
+                          >
+                            <UserCheck className="w-3 h-3" />
+                            Reactivar
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  );
+
+                  if (client.subscriptions.length === 0) {
+                    return (
+                      <tr
+                        key={client.id}
+                        className="border-t-2 border-[#0F3D2E]/20"
+                      >
+                        {clientCell()}
+                        <td
+                          colSpan={12}
+                          className="px-4 py-4 text-xs text-[#52606D] italic bg-[#FAF8F5]/50"
+                        >
+                          Sin canastas registradas aún
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  return (
+                    <Fragment key={client.id}>
+                      {client.subscriptions.map((sub, subIdx) => {
+                        const paidCount = sub.installments.filter(
+                          (i) => i.status === "PAGADO"
+                        ).length;
+
+                        return (
+                          <tr
+                            key={sub.id}
+                            className={
+                              subIdx === 0
+                                ? "border-t-2 border-[#0F3D2E]/20"
+                                : "border-t border-[#0F3D2E]/10"
+                            }
+                          >
+                            {subIdx === 0 &&
+                              clientCell(client.subscriptions.length)}
+
+                            <td className="px-3.5 py-2.5 border-r border-[#0F3D2E]/10 align-middle bg-[#FAF8F5]/60">
+                              <p className="font-semibold text-xs text-[#0F3D2E] leading-snug">
+                                {sub.combo.name}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                                <span className="font-mono font-bold text-[#52606D]">
+                                  {sub.contractCode}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-[#0F3D2E]/10 text-[#0F3D2E] font-bold">
+                                  {paidCount}/{sub.combo.totalMonths}
+                                </span>
+                                <a
+                                  href={`/api/subscriptions/${sub.id}/contract-pdf`}
+                                  className="inline-flex items-center gap-1 text-[#0F3D2E] hover:text-[#C82333] font-bold underline underline-offset-2"
+                                >
+                                  <FileText className="w-3 h-3" />
+                                  Contrato PDF
+                                </a>
+                              </div>
+                            </td>
+
+                            {INSTALLMENT_MONTHS.map((month) => {
+                              const inst = sub.installments.find(
+                                (i) => i.monthNumber === month.monthNumber
+                              );
+
+                              if (!inst) {
+                                return (
+                                  <td
+                                    key={month.monthNumber}
+                                    className="p-1.5 text-center text-[10px] text-slate-400 border-r border-[#0F3D2E]/10 last:border-r-0"
+                                  >
+                                    —
+                                  </td>
+                                );
+                              }
+
+                              const isPaid = inst.status === "PAGADO";
+                              const isOverdue = inst.status === "ATRASADO";
+
+                              return (
+                                <td
+                                  key={inst.id}
+                                  className="p-1.5 border-r border-[#0F3D2E]/10 last:border-r-0 align-middle"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPayTarget({
+                                        clientName: client.name,
+                                        comboName: sub.combo.name,
+                                        contractCode: sub.contractCode,
+                                        installment: inst,
+                                      });
+                                      setReferenceNumber(
+                                        inst.referenceNumber || ""
+                                      );
+                                    }}
+                                    className={`w-full rounded-lg px-2 py-1.5 border text-center transition cursor-pointer ${
+                                      isPaid
+                                        ? "bg-emerald-100 border-emerald-400 text-emerald-900 hover:bg-emerald-200"
+                                        : isOverdue
+                                        ? "bg-red-100 border-[#C82333] text-[#C82333] hover:bg-red-200"
+                                        : "bg-[#FAF8F5] border-slate-200 text-[#0F3D2E] hover:border-[#D4AF37] hover:bg-amber-50/40"
+                                    }`}
+                                  >
+                                    <span className="flex items-center justify-center gap-1 text-[11px] font-extrabold leading-tight">
+                                      {isPaid && (
+                                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                      )}
+                                      {isOverdue && (
+                                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                                      )}
+                                      ${inst.amount.toFixed(2)}
+                                    </span>
+                                    <span className="block text-[9px] font-bold uppercase tracking-wide mt-0.5 opacity-90">
+                                      {isPaid
+                                        ? "Pagado"
+                                        : isOverdue
+                                        ? "Atrasado"
+                                        : "Pagar"}
+                                    </span>
+                                  </button>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1A2421]">
       {/* Header */}
@@ -548,7 +910,9 @@ export default function AdminDashboardClient({
               {kpis.totalClients}
             </p>
             <p className="text-[11px] text-[#52606D] mt-1">
-              Registrados en campaña 2027
+              {kpis.disabledClients > 0
+                ? `Activos • ${kpis.disabledClients} inhabilitado(s)`
+                : "Registrados en campaña 2027"}
             </p>
           </div>
 
@@ -609,6 +973,11 @@ export default function AdminDashboardClient({
           {(
             [
               { id: "clients", label: "Clientes y Pagos", icon: Users },
+              {
+                id: "disabled",
+                label: `Inhabilitados (${kpis.disabledClients})`,
+                icon: UserX,
+              },
               {
                 id: "quotes",
                 label: `Corporativas (${kpis.pendingQuotes})`,
@@ -685,211 +1054,44 @@ export default function AdminDashboardClient({
             </p>
 
             {/* Matrix Table */}
-            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
-              {loadingClients ? (
-                <div className="p-10 text-center text-xs text-[#52606D]">
-                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F3D2E]" />
-                  Cargando clientes y cuotas...
-                </div>
-              ) : clients.length === 0 ? (
-                <div className="p-10 text-center text-xs text-[#52606D]">
-                  No se encontraron clientes con ese criterio.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left">
-                    <thead>
-                      <tr className="bg-[#0F3D2E] text-white text-xs">
-                        <th className="sm:sticky sm:left-0 z-20 bg-[#0F3D2E] min-w-[200px] px-4 py-3 font-bold uppercase tracking-wider border-r border-[#D4AF37]/30">
-                          Cliente
-                        </th>
-                        <th className="min-w-[210px] px-4 py-3 font-bold uppercase tracking-wider border-r border-white/15">
-                          Combo
-                        </th>
-                        {INSTALLMENT_MONTHS.map((m) => (
-                          <th
-                            key={m.monthNumber}
-                            className="min-w-[92px] px-2 py-3 text-center font-bold uppercase tracking-wider border-r border-white/10 last:border-r-0"
-                          >
-                            {m.monthName}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
+            {renderClientsMatrix(clients, loadingClients, "active")}
+          </div>
+        )}
 
-                    <tbody>
-                      {clients.map((client) => {
-                        const overdueCount = client.subscriptions
-                          .flatMap((s) => s.installments)
-                          .filter((i) => i.status === "ATRASADO").length;
+        {/* TAB 2: DISABLED CLIENTS (PRESERVED HISTORY) */}
+        {activeTab === "disabled" && (
+          <div className="space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-[#0F3D2E]/15 shadow-sm">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-[#52606D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={disabledSearchQuery}
+                  onChange={(e) => setDisabledSearchQuery(e.target.value)}
+                  placeholder="Buscar inhabilitado por nombre, cédula o correo..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                />
+              </div>
 
-                        const whatsappHref = buildWhatsappUrl(
-                          `Hola ${client.name}, te escribimos de INEGO INDUSTRIAS respecto a tu Canasta Navideña 2027.`
-                        );
-
-                        const clientCell = (rowSpan?: number) => (
-                          <td
-                            rowSpan={rowSpan}
-                            className="align-middle sm:sticky sm:left-0 z-10 bg-white px-4 py-3 border-r border-[#0F3D2E]/15"
-                          >
-                            <p className="font-bold text-sm text-[#0F3D2E] leading-snug">
-                              {client.name}
-                            </p>
-                            <p className="text-[11px] text-[#52606D] mt-0.5">
-                              C.I. {client.cedula} • {client.phone}
-                            </p>
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                              <a
-                                href={whatsappHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/30 text-[#0F3D2E] text-[10px] font-bold transition"
-                              >
-                                <MessageCircle className="w-3 h-3 text-[#128C7E]" />
-                                WhatsApp
-                              </a>
-                              {overdueCount > 0 && (
-                                <span className="px-2 py-0.5 rounded-full bg-[#C82333] text-white text-[10px] font-bold">
-                                  {overdueCount} atrasada(s)
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        );
-
-                        if (client.subscriptions.length === 0) {
-                          return (
-                            <tr
-                              key={client.id}
-                              className="border-t-2 border-[#0F3D2E]/20"
-                            >
-                              {clientCell()}
-                              <td
-                                colSpan={12}
-                                className="px-4 py-4 text-xs text-[#52606D] italic bg-[#FAF8F5]/50"
-                              >
-                                Sin canastas registradas aún
-                              </td>
-                            </tr>
-                          );
-                        }
-
-                        return (
-                          <Fragment key={client.id}>
-                            {client.subscriptions.map((sub, subIdx) => {
-                              const paidCount = sub.installments.filter(
-                                (i) => i.status === "PAGADO"
-                              ).length;
-
-                              return (
-                                <tr
-                                  key={sub.id}
-                                  className={
-                                    subIdx === 0
-                                      ? "border-t-2 border-[#0F3D2E]/20"
-                                      : "border-t border-[#0F3D2E]/10"
-                                  }
-                                >
-                                  {subIdx === 0 &&
-                                    clientCell(client.subscriptions.length)}
-
-                                  <td className="px-3.5 py-2.5 border-r border-[#0F3D2E]/10 align-middle bg-[#FAF8F5]/60">
-                                    <p className="font-semibold text-xs text-[#0F3D2E] leading-snug">
-                                      {sub.combo.name}
-                                    </p>
-                                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
-                                      <span className="font-mono font-bold text-[#52606D]">
-                                        {sub.contractCode}
-                                      </span>
-                                      <span className="px-1.5 py-0.5 rounded bg-[#0F3D2E]/10 text-[#0F3D2E] font-bold">
-                                        {paidCount}/{sub.combo.totalMonths}
-                                      </span>
-                                      <a
-                                        href={`/api/subscriptions/${sub.id}/contract-pdf`}
-                                        className="inline-flex items-center gap-1 text-[#0F3D2E] hover:text-[#C82333] font-bold underline underline-offset-2"
-                                      >
-                                        <FileText className="w-3 h-3" />
-                                        Contrato PDF
-                                      </a>
-                                    </div>
-                                  </td>
-
-                                  {INSTALLMENT_MONTHS.map((month) => {
-                                    const inst = sub.installments.find(
-                                      (i) => i.monthNumber === month.monthNumber
-                                    );
-
-                                    if (!inst) {
-                                      return (
-                                        <td
-                                          key={month.monthNumber}
-                                          className="p-1.5 text-center text-[10px] text-slate-400 border-r border-[#0F3D2E]/10 last:border-r-0"
-                                        >
-                                          —
-                                        </td>
-                                      );
-                                    }
-
-                                    const isPaid = inst.status === "PAGADO";
-                                    const isOverdue = inst.status === "ATRASADO";
-
-                                    return (
-                                      <td
-                                        key={inst.id}
-                                        className="p-1.5 border-r border-[#0F3D2E]/10 last:border-r-0 align-middle"
-                                      >
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setPayTarget({
-                                              clientName: client.name,
-                                              comboName: sub.combo.name,
-                                              contractCode: sub.contractCode,
-                                              installment: inst,
-                                            });
-                                            setReferenceNumber(
-                                              inst.referenceNumber || ""
-                                            );
-                                          }}
-                                          className={`w-full rounded-lg px-2 py-1.5 border text-center transition cursor-pointer ${
-                                            isPaid
-                                              ? "bg-emerald-100 border-emerald-400 text-emerald-900 hover:bg-emerald-200"
-                                              : isOverdue
-                                              ? "bg-red-100 border-[#C82333] text-[#C82333] hover:bg-red-200"
-                                              : "bg-[#FAF8F5] border-slate-200 text-[#0F3D2E] hover:border-[#D4AF37] hover:bg-amber-50/40"
-                                          }`}
-                                        >
-                                          <span className="flex items-center justify-center gap-1 text-[11px] font-extrabold leading-tight">
-                                            {isPaid && (
-                                              <CheckCircle2 className="w-3 h-3 shrink-0" />
-                                            )}
-                                            {isOverdue && (
-                                              <AlertTriangle className="w-3 h-3 shrink-0" />
-                                            )}
-                                            ${inst.amount.toFixed(2)}
-                                          </span>
-                                          <span className="block text-[9px] font-bold uppercase tracking-wide mt-0.5 opacity-90">
-                                            {isPaid
-                                              ? "Pagado"
-                                              : isOverdue
-                                              ? "Atrasado"
-                                              : "Pagar"}
-                                          </span>
-                                        </button>
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              );
-                            })}
-                          </Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#52606D]">
+                <span className="font-bold text-[#0F3D2E]">
+                  {disabledClients.length} inhabilitado(s)
+                </span>
+                <span className="text-[11px] italic">
+                  Sus datos, contratos y comprobantes permanecen guardados. Puedes reactivarlos cuando deseen volver.
+                </span>
+              </div>
             </div>
+
+            <p className="lg:hidden text-[11px] font-semibold text-[#52606D] px-1">
+              Desliza horizontalmente para ver todos los meses →
+            </p>
+
+            {renderClientsMatrix(
+              disabledClients,
+              loadingDisabledClients,
+              "disabled"
+            )}
           </div>
         )}
 
@@ -1530,6 +1732,82 @@ export default function AdminDashboardClient({
                   </div>
                 </form>
               )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Disable Client Confirmation Modal */}
+      <AnimatePresence>
+        {disableTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-[#FAF8F5] border border-[#C82333]/40 shadow-2xl"
+            >
+              <div className="bg-[#0F3D2E] text-white px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-2 border-b-2 border-[#D4AF37]">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-widest text-[#D4AF37] font-bold">
+                    Inhabilitar Cliente
+                  </p>
+                  <h3 className="font-serif text-base sm:text-lg font-bold truncate">
+                    {disableTarget.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDisableTarget(null)}
+                  className="p-1.5 rounded-lg hover:bg-white/10 shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleDisableClient} className="p-4 sm:p-6 space-y-4">
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1">
+                  <p className="font-bold">Su perfil NO será eliminado.</p>
+                  <p className="leading-relaxed">
+                    Todos sus datos personales, contratos, pagos y recibos quedarán guardados en la pestaña{" "}
+                    <strong>Inhabilitados</strong>. El cliente ya no podrá iniciar sesión ni realizar nuevas acciones hasta que lo reactives.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                    Motivo de retiro o inhabilitación (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={disableReason}
+                    onChange={(e) => setDisableReason(e.target.value)}
+                    placeholder="Ej. Solicitó retiro voluntario de la campaña"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
+                  />
+                </div>
+
+                <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDisableTarget(null)}
+                    className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-center"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={updatingUserStatus}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl bg-[#C82333] hover:bg-[#a91d2b] disabled:opacity-60 text-white text-xs font-semibold shadow-md"
+                  >
+                    {updatingUserStatus && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    Confirmar Inhabilitación
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </div>
         )}

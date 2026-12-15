@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getActiveCombos } from "@/lib/catalog";
 import { getSystemSettings } from "@/lib/subscriptions";
+import { isUserDisabled } from "@/lib/disabled-users";
 import DashboardClient, {
   DashboardSubscription,
 } from "@/components/dashboard/DashboardClient";
@@ -30,6 +31,10 @@ export default async function DashboardPage() {
 
   if (!user) {
     redirect("/login");
+  }
+
+  if (user.role !== "ADMIN" && (await isUserDisabled(user.id))) {
+    redirect("/login?disabled=1");
   }
 
   const [subscriptions, combos, settings] = await Promise.all([

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { getDisabledUsersMap } from "@/lib/disabled-users";
 
 export async function GET(request: Request) {
   const session = await getSessionUser();
@@ -10,11 +11,25 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim();
+  const statusFilter =
+    searchParams.get("status") === "disabled" ? "disabled" : "active";
 
   try {
+    const disabledMap = await getDisabledUsersMap();
+    const disabledIds = Array.from(disabledMap.keys());
+
+    if (statusFilter === "disabled" && disabledIds.length === 0) {
+      return NextResponse.json({ clients: [] });
+    }
+
     const clients = await prisma.user.findMany({
       where: {
         role: "CLIENTE",
+        ...(statusFilter === "disabled"
+          ? { id: { in: disabledIds } }
+          : disabledIds.length > 0
+            ? { id: { notIn: disabledIds } }
+            : {}),
         ...(q
           ? {
               OR: [
@@ -48,10 +63,14 @@ export async function GET(request: Request) {
       },
     });
 
-    const formatted = clients.map((c) => ({
-      ...c,
-      createdAt: c.createdAt.toISOString(),
-      subscriptions: c.subscriptions.map((sub) => ({
+    const formatted = clients.map((c) => {
+      const disabledInfo = disabledMap.get(c.id);
+      return {
+        ...c,
+        createdAt: c.createdAt.toISOString(),
+        disabledAt: disabledInfo ? disabledInfo.disabledAt.toISOString() : null,
+        disabledReason: disabledInfo?.reason || null,
+        subscriptions: c.subscriptions.map((sub) => ({
         id: sub.id,
         contractCode: sub.contractCode,
         year: sub.year,
@@ -78,8 +97,9 @@ export async function GET(request: Request) {
           referenceNumber: inst.referenceNumber,
           receiptCode: inst.receiptCode,
         })),
-      })),
-    }));
+        })),
+      };
+    });
 
     return NextResponse.json({ clients: formatted });
   } catch (error) {

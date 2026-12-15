@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie } from "@/lib/auth";
 import { isUserPendingVerification } from "@/lib/email-verification";
+import { isUserDisabled } from "@/lib/disabled-users";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Correo electrónico inválido").toLowerCase(),
@@ -51,6 +52,20 @@ export async function POST(request: Request) {
         },
         { status: 403 }
       );
+    }
+
+    if (user.role !== "ADMIN") {
+      const disabledInfo = await isUserDisabled(user.id);
+      if (disabledInfo) {
+        return NextResponse.json(
+          {
+            error:
+              "Tu cuenta ha sido inhabilitada de la campaña. Tus datos históricos siguen guardados; comunícate con administración si deseas reactivarla.",
+            code: "ACCOUNT_DISABLED",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     await setSessionCookie({

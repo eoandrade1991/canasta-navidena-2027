@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Eye,
@@ -21,6 +22,7 @@ function LoginFormInner() {
   const redirect = searchParams.get("redirect");
   const verifiedParam = searchParams.get("verified");
   const resetParam = searchParams.get("reset");
+  const disabledParam = searchParams.get("disabled");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -142,6 +144,15 @@ function LoginFormInner() {
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                 <span>
                   Contraseña restablecida con éxito. Ingresa con tu nueva clave.
+                </span>
+              </div>
+            )}
+
+            {disabledParam === "1" && (
+              <div className="p-3 rounded-xl bg-[#C82333]/10 border border-[#C82333]/30 text-[#C82333] text-xs font-semibold flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Tu cuenta fue inhabilitada de la campaña. Tus datos y comprobantes siguen guardados; contacta a administración si deseas reactivarla.
                 </span>
               </div>
             )}
