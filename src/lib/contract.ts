@@ -8,7 +8,7 @@ export interface ContractData {
   telefonoCliente: string;
   nombreCombo: string;
   valorMensual: string;
-  valorTotal: string;
+  valorTotal?: string;
   diaLimite: number | string;
 }
 
@@ -38,9 +38,8 @@ EL PROVEEDOR se compromete a suministrar y entregar a EL CLIENTE el producto con
 - Cantidad: 1 unidad por suscripción (pudiendo EL CLIENTE mantener múltiples suscripciones independientes en su cuenta).
 
 ### SEGUNDA: VALOR Y FORMA DE PAGO
-El valor total del combo se cancelará mediante un plan programado de once (11) cuotas mensuales iguales y consecutivas, correspondientes a los meses de enero a noviembre de 2027:
+El valor del combo se cancelará mediante un plan programado de once (11) cuotas mensuales iguales y consecutivas, correspondientes a los meses de enero a noviembre de 2027:
 - Valor de cada cuota mensual: USD \${{VALOR_MENSUAL}}
-- Valor total del plan: USD \${{VALOR_TOTAL}}
 
 Los pagos deberán realizarse únicamente mediante depósito o transferencia bancaria a las cuentas oficiales autorizadas por EL PROVEEDOR (Cuentas de Ahorros a nombre de Inez Espin Ayala):
 - Banco Bolivariano: #1831022299
@@ -86,7 +85,7 @@ export function interpolateContract(
     "{{TELEFONO_CLIENTE}}": data.telefonoCliente,
     "{{NOMBRE_COMBO}}": data.nombreCombo,
     "{{VALOR_MENSUAL}}": data.valorMensual,
-    "{{VALOR_TOTAL}}": data.valorTotal,
+    "{{VALOR_TOTAL}}": data.valorTotal ?? "",
     "{{DIA_LIMITE}}": String(data.diaLimite),
   };
 
@@ -131,11 +130,10 @@ export function getStructuredContractSections(data: ContractData): ContractSecti
     {
       heading: "SEGUNDA: VALOR Y FORMA DE PAGO",
       paragraphs: [
-        "El valor total del combo se cancelará mediante un plan programado de once (11) cuotas mensuales iguales y consecutivas, correspondientes a los meses de enero a noviembre de 2027:",
+        "El valor del combo se cancelará mediante un plan programado de once (11) cuotas mensuales iguales y consecutivas, correspondientes a los meses de enero a noviembre de 2027:",
       ],
       bullets: [
         r("Valor de cada cuota mensual: USD ${{VALOR_MENSUAL}}"),
-        r("Valor total del plan: USD ${{VALOR_TOTAL}}"),
         "Banco Bolivariano (Cuenta de Ahorros — Inez Espin Ayala): #1831022299",
         "Banco Pichincha (Cuenta de Ahorros — Inez Espin Ayala): #5563449000",
         "Banco Guayaquil (Cuenta de Ahorros — Inez Espin Ayala): #3670843",

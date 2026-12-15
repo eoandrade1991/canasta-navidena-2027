@@ -144,7 +144,7 @@ export async function generateContractPdf(
   });
   page.drawText(
     toWinAnsi(
-      `Cuota Mensual: USD $${data.valorMensual} (11 meses)   |   Total Plan: USD $${data.valorTotal}   |   Día límite: ${data.diaLimite} de cada mes`
+      `Cuota Mensual: USD $${data.valorMensual} por mes (11 cuotas)   |   Día límite: ${data.diaLimite} de cada mes`
     ),
     {
       x: marginX + 12,

@@ -105,12 +105,12 @@ export default function DashboardClient({
   // Global stats across all user's subscriptions
   const totalSubscriptions = subscriptions.length;
   const allInstallments = subscriptions.flatMap((s) => s.installments);
-  const totalPaidAmount = allInstallments
-    .filter((i) => i.status === "PAGADO")
-    .reduce((sum, i) => sum + i.amount, 0);
-  const totalPendingAmount = allInstallments
-    .filter((i) => i.status !== "PAGADO")
-    .reduce((sum, i) => sum + i.amount, 0);
+  const paidInstallmentsCount = allInstallments.filter(
+    (i) => i.status === "PAGADO"
+  ).length;
+  const pendingInstallmentsCount = allInstallments.filter(
+    (i) => i.status === "PENDIENTE"
+  ).length;
   const overdueCount = allInstallments.filter(
     (i) => i.status === "ATRASADO"
   ).length;
@@ -253,18 +253,18 @@ export default function DashboardClient({
           </div>
           <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 shadow-sm">
             <p className="text-xs font-semibold text-[#52606D]">
-              Total Abonado
+              Cuotas Pagadas
             </p>
             <p className="text-2xl font-extrabold text-emerald-700 mt-1">
-              USD ${totalPaidAmount.toFixed(2)}
+              {paidInstallmentsCount}
             </p>
           </div>
           <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 shadow-sm">
             <p className="text-xs font-semibold text-[#52606D]">
-              Saldo Pendiente
+              Cuotas Pendientes
             </p>
             <p className="text-2xl font-extrabold text-[#0F3D2E] mt-1">
-              USD ${totalPendingAmount.toFixed(2)}
+              {pendingInstallmentsCount}
             </p>
           </div>
           <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 shadow-sm">
@@ -326,11 +326,7 @@ export default function DashboardClient({
               ).length;
               const totalMonths = sub.combo.totalMonths;
               const progressPct = Math.round((paidCount / totalMonths) * 100);
-              const subPaid = sub.installments
-                .filter((i) => i.status === "PAGADO")
-                .reduce((acc, i) => acc + i.amount, 0);
-              const subTotal = sub.combo.monthlyPrice * totalMonths;
-              const subPending = Math.max(subTotal - subPaid, 0);
+              const remainingCount = Math.max(totalMonths - paidCount, 0);
 
               const nextUnpaid = sub.installments.find(
                 (i) => i.status !== "PAGADO"
@@ -411,15 +407,15 @@ export default function DashboardClient({
 
                     <div className="flex flex-wrap items-center gap-6 text-xs">
                       <div>
-                        <span className="text-[#52606D] block">Abonado</span>
+                        <span className="text-[#52606D] block">Cuota mensual</span>
                         <strong className="text-sm text-emerald-700">
-                          USD ${subPaid.toFixed(2)}
+                          USD ${sub.combo.monthlyPrice.toFixed(2)} por mes
                         </strong>
                       </div>
                       <div>
-                        <span className="text-[#52606D] block">Pendiente</span>
+                        <span className="text-[#52606D] block">Cuotas restantes</span>
                         <strong className="text-sm text-[#0F3D2E]">
-                          USD ${subPending.toFixed(2)}
+                          {remainingCount}
                         </strong>
                       </div>
                     </div>
