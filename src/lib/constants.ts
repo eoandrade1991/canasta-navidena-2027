@@ -45,24 +45,24 @@ export const INSTALLMENT_MONTHS = [
 ] as const;
 
 export const BASE_BASKET_ITEMS: string[] = [
-  "Aceite vegetal La Favorita 1Lt.",
-  "Aceituna Monte Verde 235gr.",
-  "Atún Real lomitos aceite girasol 350gr.",
-  "Azúcar blanca San Carlos 1Kl.",
+  "Aceite vegetal 1Lt.",
+  "Aceituna 235gr.",
+  "Atún lomitos aceite girasol 350gr.",
+  "Azúcar blanca 1Kl.",
   "Bandeja de aluminio para pavo/horno",
-  "Chocolate en polvo Ricacao 420gr.",
-  "Pasas Alideli 200gr.",
-  "Adobo completo Sazón completo 400gr.",
-  "Manjar de leche Alpen Swiss 500gr.",
-  "Durazno almíbar mitades Facundo 820gr.",
+  "Chocolate en polvo 420gr.",
+  "Pasas 200gr.",
+  "Adobo completo 400gr.",
+  "Manjar de leche 500gr.",
+  "Durazno almíbar mitades 820gr.",
   "Fideo pasta tallarín 400gr.",
   "Funda de arroz 4Lbs.",
-  "Galletas saladas Ricas 232gr.",
-  "Jugo de naranja Yiuss 1500ml.",
+  "Galletas saladas 232gr.",
+  "Jugo de naranja 1500ml.",
   "Leche entera 1Lt.",
-  "Mayonesa Marcellos 280gr.",
-  "Nuez sin cáscara La Original 200gr.",
-  "Pan de pascua La Original 420gr.",
+  "Mayonesa 280gr.",
+  "Nuez sin cáscara 200gr.",
+  "Pan de pascua 420gr.",
   "Sal de mesa 1Kl.",
   "Salsa de tomate 375gr.",
   "Sardinas en salsa de tomate 225gr.",
@@ -72,7 +72,7 @@ export const BASE_BASKET_ITEMS: string[] = [
 ];
 
 export const MEAT_COMBO_INCLUDED_ITEMS: string[] = [
-  "Adobo completo Sazón completo 400gr.",
+  "Adobo completo 400gr.",
   "Vino 750ml.",
   "Bandeja de aluminio para pavo/horno",
 ];

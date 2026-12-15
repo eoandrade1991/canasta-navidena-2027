@@ -154,6 +154,12 @@ export const FALLBACK_COMBOS_2027: CatalogCombo[] = [
   },
 ];
 
+const CANONICAL_ITEMS_BY_CODE = new Map<string, string[]>(
+  FALLBACK_COMBOS_2027.map((c) => [c.code, c.items])
+);
+
+let comboItemsSynced = false;
+
 export async function getActiveCombos(): Promise<CatalogCombo[]> {
   try {
     const combos = await prisma.combo.findMany({
@@ -165,19 +171,53 @@ export async function getActiveCombos(): Promise<CatalogCombo[]> {
       return FALLBACK_COMBOS_2027;
     }
 
-    return combos.map((c) => ({
-      id: c.id,
-      code: c.code,
-      name: c.name,
-      description: c.description,
-      proteinHighlight: c.proteinHighlight,
-      monthlyPrice: Number(c.monthlyPrice),
-      totalMonths: c.totalMonths,
-      items: Array.isArray(c.itemsJson) ? (c.itemsJson as string[]) : [],
-      category: c.category,
-      isPopular: c.isPopular,
-      sortOrder: c.sortOrder,
-    }));
+    const pendingUpdates: Promise<unknown>[] = [];
+    const mapped = combos.map((c) => {
+      const currentItems = Array.isArray(c.itemsJson)
+        ? (c.itemsJson as string[])
+        : [];
+      const canonicalItems = CANONICAL_ITEMS_BY_CODE.get(c.code);
+
+      if (
+        !comboItemsSynced &&
+        canonicalItems &&
+        JSON.stringify(currentItems) !== JSON.stringify(canonicalItems)
+      ) {
+        pendingUpdates.push(
+          prisma.combo.update({
+            where: { id: c.id },
+            data: { itemsJson: canonicalItems },
+          })
+        );
+      }
+
+      return {
+        id: c.id,
+        code: c.code,
+        name: c.name,
+        description: c.description,
+        proteinHighlight: c.proteinHighlight,
+        monthlyPrice: Number(c.monthlyPrice),
+        totalMonths: c.totalMonths,
+        items: canonicalItems ?? currentItems,
+        category: c.category,
+        isPopular: c.isPopular,
+        sortOrder: c.sortOrder,
+      };
+    });
+
+    if (!comboItemsSynced) {
+      try {
+        if (pendingUpdates.length > 0) {
+          await Promise.all(pendingUpdates);
+        }
+        comboItemsSynced = true;
+      } catch (syncError) {
+        console.warn("[COMBO ITEMS SYNC]", syncError);
+      }
+    }
+
+    return mapped;
   } catch {
     return FALLBACK_COMBOS_2027;
   }

@@ -103,7 +103,7 @@ const PAYMENT_METHODS = [
 const SAMPLE_RECIPE_HTML = `<p>¡Hola familia INEGO INDUSTRIAS! 🎄</p>
 <p>Compartimos esta receta especial para que aproveches al máximo tu <strong>Pavo o Pierna de Chancho Navideña</strong>:</p>
 <ul>
-  <li><strong>Adobo navideño:</strong> Mezcla el Adobo completo Sazón completo con 1 taza de Vino tinto, jugo de naranja y ajo machacado.</li>
+  <li><strong>Adobo navideño:</strong> Mezcla el Adobo completo con 1 taza de Vino tinto, jugo de naranja y ajo machacado.</li>
   <li><strong>Marinado:</strong> Baña la carne 12 horas antes en la bandeja de aluminio para hornear.</li>
   <li><strong>Horneado:</strong> Cubre con papel aluminio a 180°C y destapa los últimos 30 minutos para lograr un dorado perfecto.</li>
 </ul>

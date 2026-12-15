@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { FALLBACK_RECIPES_2027 } from "@/lib/fallback-recipes";
 
 export const generatedRecipeSchema = z.object({
   title: z.string().trim().min(4).max(190),
@@ -22,28 +23,65 @@ const CANASTA_2027_INGREDIENTS = [
   "pavo",
   "pierna o brazo de chancho",
   "lechón",
-  "adobo completo Sazón completo",
+  "adobo completo",
   "vino 750ml",
-  "jugo de naranja Yiuss",
-  "duraznos en almíbar Facundo",
-  "pasas Alideli",
-  "nueces sin cáscara La Original",
+  "jugo de naranja",
+  "duraznos en almíbar",
+  "pasas",
+  "nueces sin cáscara",
   "arroz",
   "fideo pasta tallarín",
-  "atún Real lomitos",
+  "atún lomitos",
   "sardinas en salsa de tomate",
-  "manjar de leche Alpen Swiss",
-  "chocolate en polvo Ricacao",
-  "pan de pascua La Original",
+  "manjar de leche",
+  "chocolate en polvo",
+  "pan de pascua",
   "leche entera",
-  "aceitunas Monte Verde",
-  "mayonesa Marcellos",
+  "aceitunas",
+  "mayonesa",
   "salsa de tomate",
-  "galletas saladas Ricas",
-  "aceite vegetal La Favorita",
-  "azúcar blanca San Carlos",
+  "galletas saladas",
+  "aceite vegetal",
+  "azúcar blanca",
   "bandeja de aluminio para hornear",
 ];
+
+let fallbackRecipesSynced = false;
+let fallbackSyncPromise: Promise<void> | null = null;
+
+async function syncFallbackRecipesIfNeeded(): Promise<void> {
+  if (fallbackRecipesSynced) return;
+  if (!fallbackSyncPromise) {
+    fallbackSyncPromise = (async () => {
+      try {
+        const validTitles = FALLBACK_RECIPES_2027.map((r) => r.title);
+        await prisma.fallbackRecipe.deleteMany({
+          where: { title: { notIn: validTitles } },
+        });
+        await Promise.all(
+          FALLBACK_RECIPES_2027.map((recipe) =>
+            prisma.fallbackRecipe.upsert({
+              where: { title: recipe.title },
+              update: {
+                intro: recipe.intro,
+                ingredientsJson: recipe.ingredientsJson,
+                stepsJson: recipe.stepsJson,
+                chefTip: recipe.chefTip,
+              },
+              create: recipe,
+            })
+          )
+        );
+        fallbackRecipesSynced = true;
+      } catch (err) {
+        console.warn("[FALLBACK RECIPES SYNC]", err);
+      } finally {
+        fallbackSyncPromise = null;
+      }
+    })();
+  }
+  await fallbackSyncPromise;
+}
 
 export async function getSentRecipeTitles(): Promise<string[]> {
   const rows = await prisma.recipeCampaign.findMany({
@@ -57,6 +95,7 @@ async function pickFallbackRecipe(
   sentTitles: string[],
   reason: string
 ): Promise<RecipeGenerationResult> {
+  await syncFallbackRecipesIfNeeded();
   const normalizedSent = new Set(sentTitles.map((t) => t.trim().toLowerCase()));
   const allFallbacks = await prisma.fallbackRecipe.findMany({
     orderBy: { createdAt: "asc" },
@@ -77,10 +116,10 @@ async function pickFallbackRecipe(
           "Un clásico navideño ecuatoriano jugoso y lleno de aroma preparado con los ingredientes de tu Canasta Navideña 2027.",
         ingredients: [
           "1 Pavo navideño",
-          "4 cucharadas de Adobo completo Sazón completo",
+          "4 cucharadas de Adobo completo",
           "1 taza de Vino 750ml.",
-          "2 tazas de Jugo de naranja Yiuss",
-          "3 cucharadas de Aceite vegetal La Favorita y sal al gusto",
+          "2 tazas de Jugo de naranja",
+          "3 cucharadas de Aceite vegetal y sal al gusto",
         ],
         steps: [
           "Mezcla el adobo completo con el vino, jugo de naranja y aceite vegetal.",
@@ -135,7 +174,8 @@ REGLAS OBLIGATORIAS:
 1. Prioriza los ingredientes de la Canasta Navideña 2027: ${CANASTA_2027_INGREDIENTS.join(", ")}.
 2. NO repitas ninguno de estos títulos ya enviados anteriormente (ni variaciones casi idénticas):
 ${previousTitlesList}
-3. Devuelve únicamente JSON válido cumpliendo el esquema solicitado: title, intro, ingredients (lista clara con cantidades), steps (pasos numerables claros y prácticos) y chefTip (un consejo útil del chef).`;
+3. NO menciones marcas comerciales de ningún producto; usa únicamente nombres genéricos de los ingredientes y sus cantidades.
+4. Devuelve únicamente JSON válido cumpliendo el esquema solicitado: title, intro, ingredients (lista clara con cantidades), steps (pasos numerables claros y prácticos) y chefTip (un consejo útil del chef).`;
 
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
