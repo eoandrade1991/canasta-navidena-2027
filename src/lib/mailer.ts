@@ -18,12 +18,67 @@ interface MailOptions {
   }[];
 }
 
+export interface SmtpConfigSummary {
+  configured: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  protocol: "SSL/TLS" | "STARTTLS";
+  user: string;
+  from: string;
+  hasPassword: boolean;
+}
+
+export interface SmtpTestResult {
+  ok: boolean;
+  stage: "config" | "verify" | "send" | "done";
+  message: string;
+  error?: string;
+  config: SmtpConfigSummary;
+}
+
+function getResolvedSmtpParams() {
+  const host = (process.env.SMTP_HOST || "smtp.hostinger.com").trim();
+  const parsedPort = Number((process.env.SMTP_PORT || "465").trim());
+  const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 465;
+
+  let secure = false;
+  if (port === 465) {
+    secure = true;
+  } else if (process.env.SMTP_SECURE !== undefined) {
+    secure = process.env.SMTP_SECURE.trim().toLowerCase() === "true";
+  }
+
+  const user = process.env.SMTP_USER?.trim() || "";
+  const rawPass = process.env.SMTP_PASS?.trim() || "";
+  const pass = host.toLowerCase().includes("gmail.com")
+    ? rawPass.replace(/\s+/g, "")
+    : rawPass;
+
+  const from =
+    process.env.SMTP_FROM?.trim() ||
+    `${COMPANY_INFO.brandName} - ${COMPANY_INFO.campaignName} <${user || COMPANY_INFO.email}>`;
+  const replyTo = process.env.SMTP_REPLY_TO?.trim() || COMPANY_INFO.email;
+
+  return { host, port, secure, user, pass, from, replyTo };
+}
+
+export function getSmtpConfigSummary(): SmtpConfigSummary {
+  const { host, port, secure, user, pass, from } = getResolvedSmtpParams();
+  return {
+    configured: Boolean(user && pass),
+    host,
+    port,
+    secure,
+    protocol: secure ? "SSL/TLS" : "STARTTLS",
+    user,
+    from,
+    hasPassword: Boolean(pass),
+  };
+}
+
 function getTransporter() {
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT || 587);
-  const secure = process.env.SMTP_SECURE === "true" || port === 465;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const { host, port, secure, user, pass } = getResolvedSmtpParams();
 
   if (!user || !pass) {
     return null;
@@ -33,6 +88,10 @@ function getTransporter() {
     host,
     port,
     secure,
+    requireTLS: !secure && port === 587,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: { user, pass },
   });
 }
@@ -41,9 +100,7 @@ export async function sendMailSafe(
   options: MailOptions
 ): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   const transporter = getTransporter();
-  const from =
-    process.env.SMTP_FROM ||
-    `${COMPANY_INFO.brandName} - ${COMPANY_INFO.campaignName} <${COMPANY_INFO.email}>`;
+  const { from, replyTo } = getResolvedSmtpParams();
 
   if (!transporter) {
     console.info(
@@ -55,6 +112,7 @@ export async function sendMailSafe(
   try {
     await transporter.sendMail({
       from,
+      replyTo,
       to: options.to,
       subject: options.subject,
       html: options.html,
@@ -66,6 +124,81 @@ export async function sendMailSafe(
     return {
       sent: false,
       error: error instanceof Error ? error.message : "Error SMTP",
+    };
+  }
+}
+
+export async function verifyAndSendTestEmail(
+  targetEmail: string
+): Promise<SmtpTestResult> {
+  const config = getSmtpConfigSummary();
+  const transporter = getTransporter();
+  const { from, replyTo } = getResolvedSmtpParams();
+
+  if (!transporter) {
+    return {
+      ok: false,
+      stage: "config",
+      message: "Falta configurar SMTP_USER o SMTP_PASS en las variables de entorno.",
+      config,
+    };
+  }
+
+  try {
+    await transporter.verify();
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Error verificando SMTP";
+    console.error("[SMTP VERIFY ERROR]:", error);
+    return {
+      ok: false,
+      stage: "verify",
+      message: "No se pudo conectar o autenticar con el servidor SMTP.",
+      error: msg,
+      config,
+    };
+  }
+
+  try {
+    await transporter.sendMail({
+      from,
+      replyTo,
+      to: targetEmail,
+      subject: `✅ Prueba SMTP exitosa — ${COMPANY_INFO.brandName} ${COMPANY_INFO.campaignYear}`,
+      html: wrapFestiveEmail(
+        "Prueba de Correo SMTP Exitosa",
+        `${config.host}:${config.port} (${config.protocol})`,
+        `
+          <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+            ¡Excelente noticia! La configuración de correo electrónico de <strong>${COMPANY_INFO.brandName}</strong> está funcionando correctamente.
+          </p>
+          <div style="background:#FFFFFF;border:1px solid #D4AF37;border-radius:10px;padding:16px;font-size:13px;line-height:1.8;">
+            <div><strong>Servidor SMTP:</strong> ${config.host}</div>
+            <div><strong>Puerto / Protocolo:</strong> ${config.port} (${config.protocol})</div>
+            <div><strong>Usuario:</strong> ${config.user}</div>
+            <div><strong>Remitente:</strong> ${config.from}</div>
+          </div>
+          <p style="font-size:12px;color:#52606D;margin:14px 0 0 0;">
+            Los correos de confirmación de cuenta, recuperación de contraseña, contratos digitales, recibos y recetas navideñas se enviarán por este canal.
+          </p>
+        `
+      ),
+    });
+
+    return {
+      ok: true,
+      stage: "done",
+      message: `Conexión SMTP verificada y correo de prueba enviado a ${targetEmail}.`,
+      config,
+    };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Error enviando correo";
+    console.error("[SMTP TEST SEND ERROR]:", error);
+    return {
+      ok: false,
+      stage: "send",
+      message: "La conexión SMTP funcionó, pero falló el envío del correo.",
+      error: msg,
+      config,
     };
   }
 }

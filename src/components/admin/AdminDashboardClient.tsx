@@ -85,6 +85,25 @@ interface AiRecipePreview {
   fallbackReason?: string;
 }
 
+interface SmtpConfigSummary {
+  configured: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  protocol: "SSL/TLS" | "STARTTLS";
+  user: string;
+  from: string;
+  hasPassword: boolean;
+}
+
+interface SmtpTestResult {
+  ok: boolean;
+  stage: "config" | "verify" | "send" | "done";
+  message: string;
+  error?: string;
+  config: SmtpConfigSummary;
+}
+
 interface SelectedPayTarget {
   clientName: string;
   comboName: string;
@@ -132,6 +151,10 @@ export default function AdminDashboardClient({
   const [dueDayOfMonth, setDueDayOfMonth] = useState(10);
   const [savingSettings, setSavingSettings] = useState(false);
   const [runningCron, setRunningCron] = useState(false);
+  const [smtpConfig, setSmtpConfig] = useState<SmtpConfigSummary | null>(null);
+  const [smtpTestTo, setSmtpTestTo] = useState("inegoindustrias91@gmail.com");
+  const [testingSmtp, setTestingSmtp] = useState(false);
+  const [smtpResult, setSmtpResult] = useState<SmtpTestResult | null>(null);
 
   // Clients
   const [searchQuery, setSearchQuery] = useState("");
@@ -220,15 +243,25 @@ export default function AdminDashboardClient({
     }
   }, []);
 
+  const fetchSmtpConfig = useCallback(async () => {
+    const res = await fetch("/api/admin/smtp-test");
+    if (res.ok) {
+      const data = await res.json();
+      setSmtpConfig(data.config || null);
+    }
+  }, []);
+
   useEffect(() => {
     fetchOverview();
     fetchClients("");
-  }, [fetchOverview, fetchClients]);
+    fetchSmtpConfig();
+  }, [fetchOverview, fetchClients, fetchSmtpConfig]);
 
   useEffect(() => {
     if (activeTab === "quotes") fetchQuotes();
     if (activeTab === "recipes") fetchRecipes();
-  }, [activeTab, fetchQuotes, fetchRecipes]);
+    if (activeTab === "settings") fetchSmtpConfig();
+  }, [activeTab, fetchQuotes, fetchRecipes, fetchSmtpConfig]);
 
   // Debounced client search
   useEffect(() => {
@@ -418,6 +451,29 @@ export default function AdminDashboardClient({
       }
     } finally {
       setRunningCron(false);
+    }
+  }
+
+  async function handleTestSmtp(e: React.FormEvent) {
+    e.preventDefault();
+    setTestingSmtp(true);
+    setSmtpResult(null);
+    try {
+      const res = await fetch("/api/admin/smtp-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: smtpTestTo }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo probar SMTP.");
+      } else {
+        setSmtpResult(data);
+        if (data.config) setSmtpConfig(data.config);
+        showToast(data.ok ? "success" : "error", data.message);
+      }
+    } finally {
+      setTestingSmtp(false);
     }
   }
 
@@ -1144,65 +1200,165 @@ export default function AdminDashboardClient({
 
         {/* TAB 4: SETTINGS */}
         {activeTab === "settings" && (
-          <div className="max-w-xl rounded-2xl bg-white border border-[#0F3D2E]/15 p-6 shadow-sm space-y-5">
-            <div>
-              <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
-                Configuración de Automatización de Atrasos
-              </h2>
-              <p className="text-xs text-[#52606D] mt-1">
-                Define el día límite de pago de cada mes. Al pasar esta fecha,
-                el cron job automático marcará las cuotas pendientes como{" "}
-                <strong className="text-[#C82333]">ATRASADO</strong> y enviará
-                un recordatorio por correo.
-              </p>
-            </div>
-
-            <form onSubmit={handleSaveSettings} className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 sm:p-6 shadow-sm space-y-5">
               <div>
-                <label className="block text-xs font-bold text-[#0F3D2E] mb-1.5">
-                  Día límite de pago mensual (1 al 28)
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={28}
-                  required
-                  value={dueDayOfMonth}
-                  onChange={(e) => setDueDayOfMonth(Number(e.target.value))}
-                  className="w-32 px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-base font-bold text-[#0F3D2E]"
-                />
+                <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
+                  Configuración de Automatización de Atrasos
+                </h2>
+                <p className="text-xs text-[#52606D] mt-1">
+                  Define el día límite de pago de cada mes. Al pasar esta fecha,
+                  el cron job automático marcará las cuotas pendientes como{" "}
+                  <strong className="text-[#C82333]">ATRASADO</strong> y enviará
+                  un recordatorio por correo.
+                </p>
               </div>
 
-              <button
-                type="submit"
-                disabled={savingSettings}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#185A44] disabled:opacity-60 text-white text-sm font-semibold transition"
-              >
-                {savingSettings && <Loader2 className="w-4 h-4 animate-spin" />}
-                Guardar Día Límite
-              </button>
-            </form>
+              <form onSubmit={handleSaveSettings} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#0F3D2E] mb-1.5">
+                    Día límite de pago mensual (1 al 28)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={28}
+                    required
+                    value={dueDayOfMonth}
+                    onChange={(e) => setDueDayOfMonth(Number(e.target.value))}
+                    className="w-32 px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-base font-bold text-[#0F3D2E]"
+                  />
+                </div>
 
-            <div className="pt-5 border-t border-[#0F3D2E]/10 space-y-2.5">
-              <h3 className="font-serif text-base font-bold text-[#0F3D2E]">
-                Revisión Manual de Cuotas Atrasadas
-              </h3>
-              <p className="text-xs text-[#52606D]">
-                Ejecuta inmediatamente el proceso automático de{" "}
-                <code className="font-mono bg-[#FAF8F5] px-1.5 py-0.5 rounded">
-                  /api/cron/check-overdue
-                </code>{" "}
-                para marcar cuotas vencidas y enviar recordatorios SMTP.
-              </p>
-              <button
-                type="button"
-                onClick={handleRunOverdueCheck}
-                disabled={runningCron}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] disabled:opacity-60 text-white text-xs font-semibold transition"
-              >
-                {runningCron && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Ejecutar Revisión de Atrasos Ahora
-              </button>
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#185A44] disabled:opacity-60 text-white text-sm font-semibold transition"
+                >
+                  {savingSettings && (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  )}
+                  Guardar Día Límite
+                </button>
+              </form>
+
+              <div className="pt-5 border-t border-[#0F3D2E]/10 space-y-2.5">
+                <h3 className="font-serif text-base font-bold text-[#0F3D2E]">
+                  Revisión Manual de Cuotas Atrasadas
+                </h3>
+                <p className="text-xs text-[#52606D]">
+                  Ejecuta inmediatamente el proceso automático de{" "}
+                  <code className="font-mono bg-[#FAF8F5] px-1.5 py-0.5 rounded">
+                    /api/cron/check-overdue
+                  </code>{" "}
+                  para marcar cuotas vencidas y enviar recordatorios SMTP.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleRunOverdueCheck}
+                  disabled={runningCron}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] disabled:opacity-60 text-white text-xs font-semibold transition"
+                >
+                  {runningCron && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Ejecutar Revisión de Atrasos Ahora
+                </button>
+              </div>
+            </div>
+
+            {/* SMTP Diagnostics & Test Email */}
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 sm:p-6 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
+                    Correo Electrónico y Protocolo SMTP (Hostinger)
+                  </h2>
+                  <p className="text-xs text-[#52606D] mt-1">
+                    Verifica la conexión SMTP del servidor y envía un correo de
+                    prueba en vivo.
+                  </p>
+                </div>
+                {smtpConfig && (
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                      smtpConfig.configured
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-amber-100 text-amber-900"
+                    }`}
+                  >
+                    {smtpConfig.configured
+                      ? "SMTP Configurado"
+                      : "SMTP_PASS pendiente"}
+                  </span>
+                )}
+              </div>
+
+              {smtpConfig && (
+                <div className="rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/10 p-3.5 text-xs space-y-1.5 text-[#2C3531]">
+                  <p className="break-all">
+                    <strong className="text-[#0F3D2E]">Host:</strong>{" "}
+                    {smtpConfig.host}
+                  </p>
+                  <p>
+                    <strong className="text-[#0F3D2E]">Puerto / Protocolo:</strong>{" "}
+                    {smtpConfig.port} ({smtpConfig.protocol})
+                  </p>
+                  <p className="break-all">
+                    <strong className="text-[#0F3D2E]">Usuario SMTP:</strong>{" "}
+                    {smtpConfig.user || "Sin configurar"}
+                  </p>
+                  <p className="break-all">
+                    <strong className="text-[#0F3D2E]">Remitente (From):</strong>{" "}
+                    {smtpConfig.from}
+                  </p>
+                </div>
+              )}
+
+              <form onSubmit={handleTestSmtp} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#0F3D2E] mb-1.5">
+                    Enviar correo de prueba a:
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={smtpTestTo}
+                    onChange={(e) => setSmtpTestTo(e.target.value)}
+                    placeholder="tucorreo@ejemplo.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={testingSmtp}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#185A44] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold transition"
+                >
+                  {testingSmtp ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 text-[#D4AF37]" />
+                  )}
+                  Verificar SMTP y Enviar Correo de Prueba
+                </button>
+              </form>
+
+              {smtpResult && (
+                <div
+                  className={`p-3.5 rounded-xl border text-xs space-y-1 ${
+                    smtpResult.ok
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                      : "bg-red-50 border-[#C82333]/40 text-[#C82333]"
+                  }`}
+                >
+                  <p className="font-bold">
+                    {smtpResult.message} (etapa: {smtpResult.stage})
+                  </p>
+                  {smtpResult.error && (
+                    <p className="font-mono text-[11px] break-all">
+                      Detalle: {smtpResult.error}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
