@@ -3,22 +3,41 @@
 import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, Loader2, LogIn, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  LogIn,
+  MailCheck,
+  Send,
+  Sparkles,
+} from "lucide-react";
 
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect");
+  const verifiedParam = searchParams.get("verified");
+  const resetParam = searchParams.get("reset");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [devVerifyLink, setDevVerifyLink] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setUnverifiedEmail(null);
+    setResendMessage(null);
+    setDevVerifyLink(null);
     setLoading(true);
 
     try {
@@ -30,6 +49,9 @@ function LoginFormInner() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 403 && data.code === "EMAIL_NOT_VERIFIED") {
+          setUnverifiedEmail(data.email || email);
+        }
         setError(data.error || "Credenciales incorrectas.");
         setLoading(false);
         return;
@@ -46,6 +68,38 @@ function LoginFormInner() {
     } catch {
       setError("Error de conexión con el servidor.");
       setLoading(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    const targetEmail = unverifiedEmail || email;
+    if (!targetEmail) return;
+    setResending(true);
+    setResendMessage(null);
+    setDevVerifyLink(null);
+
+    try {
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: targetEmail }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setResendMessage(
+          data.message ||
+            "Hemos reenviado el enlace de confirmación a tu correo."
+        );
+        if (data.devVerificationUrl) {
+          setDevVerifyLink(data.devVerificationUrl);
+        }
+      } else {
+        setResendMessage(data.error || "No se pudo reenviar el correo.");
+      }
+    } catch {
+      setResendMessage("Error de conexión al reenviar.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -74,9 +128,67 @@ function LoginFormInner() {
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-4">
+            {verifiedParam === "1" && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                <span>
+                  ¡Cuenta confirmada con éxito! Ya puedes iniciar sesión.
+                </span>
+              </div>
+            )}
+
+            {resetParam === "1" && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                <span>
+                  Contraseña restablecida con éxito. Ingresa con tu nueva clave.
+                </span>
+              </div>
+            )}
+
             {error && (
-              <div className="p-3 rounded-xl bg-[#C82333]/10 border border-[#C82333]/30 text-[#C82333] text-xs font-semibold">
-                {error}
+              <div
+                className={`p-3.5 rounded-xl border text-xs font-semibold space-y-2.5 ${
+                  unverifiedEmail
+                    ? "bg-amber-50 border-amber-300 text-amber-900"
+                    : "bg-[#C82333]/10 border-[#C82333]/30 text-[#C82333]"
+                }`}
+              >
+                <p>{error}</p>
+                {unverifiedEmail && (
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={resending}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F3D2E] hover:bg-[#185A44] disabled:opacity-60 text-white text-xs font-semibold transition"
+                    >
+                      {resending ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      Reenviar correo de confirmación
+                    </button>
+                    {resendMessage && (
+                      <p className="text-[11px] text-[#0F3D2E] flex items-center gap-1.5">
+                        <MailCheck className="w-3.5 h-3.5 shrink-0" />
+                        {resendMessage}
+                      </p>
+                    )}
+                    {devVerifyLink && (
+                      <p className="text-[11px] text-[#0F3D2E] break-all">
+                        Enlace de prueba local:{" "}
+                        <a
+                          href={devVerifyLink}
+                          className="underline font-bold text-[#C82333]"
+                        >
+                          Confirmar cuenta ahora
+                        </a>
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -95,9 +207,17 @@ function LoginFormInner() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#0F3D2E] mb-1.5">
-                Contraseña
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-[#0F3D2E]">
+                  Contraseña
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-semibold text-[#0F3D2E] hover:text-[#C82333] underline underline-offset-4 transition"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}

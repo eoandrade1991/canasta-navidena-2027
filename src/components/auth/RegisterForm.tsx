@@ -7,6 +7,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   FileSignature,
+  Loader2,
+  MailCheck,
+  Send,
   Sparkles,
 } from "lucide-react";
 import type { CatalogCombo } from "@/lib/catalog";
@@ -43,6 +46,12 @@ export default function RegisterForm({
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationPending, setVerificationPending] = useState<{
+    email: string;
+    devVerificationUrl?: string;
+  } | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<string | null>(null);
 
   const selectedCombo = useMemo(
     () => combos.find((c) => c.code === selectedComboCode) || combos[0],
@@ -91,6 +100,16 @@ export default function RegisterForm({
         return;
       }
 
+      if (data.requiresVerification) {
+        setModalOpen(false);
+        setLoading(false);
+        setVerificationPending({
+          email: data.user?.email || email,
+          devVerificationUrl: data.devVerificationUrl,
+        });
+        return;
+      }
+
       router.push("/dashboard");
       router.refresh();
     } catch {
@@ -100,10 +119,120 @@ export default function RegisterForm({
     }
   }
 
+  async function handleResendEmail() {
+    if (!verificationPending) return;
+    setResending(true);
+    setResendFeedback(null);
+    try {
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: verificationPending.email }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setResendFeedback(
+          data.message ||
+            "Hemos reenviado el enlace de confirmación a tu correo."
+        );
+        if (data.devVerificationUrl) {
+          setVerificationPending((prev) =>
+            prev ? { ...prev, devVerificationUrl: data.devVerificationUrl } : prev
+          );
+        }
+      } else {
+        setResendFeedback(data.error || "No se pudo reenviar el correo.");
+      }
+    } catch {
+      setResendFeedback("Error de conexión al reenviar.");
+    } finally {
+      setResending(false);
+    }
+  }
+
   const monthlyStr = selectedCombo ? selectedCombo.monthlyPrice.toFixed(2) : "0.00";
   const totalStr = selectedCombo
     ? (selectedCombo.monthlyPrice * selectedCombo.totalMonths).toFixed(2)
     : "0.00";
+
+  if (verificationPending) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-[#0F3D2E] via-[#0C3125] to-[#09261C] flex items-center justify-center p-4">
+        <div className="w-full max-w-lg rounded-2xl bg-[#FAF8F5] border border-[#D4AF37]/50 shadow-2xl overflow-hidden">
+          <div className="bg-[#0F3D2E] px-6 py-6 text-center border-b-2 border-[#D4AF37]">
+            <div className="w-14 h-14 rounded-2xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#D4AF37] mx-auto flex items-center justify-center mb-3">
+              <MailCheck className="w-7 h-7" />
+            </div>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#D4AF37] font-bold">
+              INEGO INDUSTRIAS • Campaña 2027
+            </p>
+            <h1 className="font-serif text-2xl font-bold text-white mt-1">
+              Revisa tu correo para confirmar tu cuenta
+            </h1>
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-5 text-center">
+            <p className="text-sm text-[#2C3531] leading-relaxed">
+              Hemos enviado un enlace de confirmación a{" "}
+              <strong className="text-[#0F3D2E]">
+                {verificationPending.email}
+              </strong>
+              . Haz clic en el botón del correo para activar tu cuenta y acceder a
+              tu panel de 11 mensualidades.
+            </p>
+
+            <div className="rounded-xl bg-white border border-[#0F3D2E]/15 p-3.5 text-xs text-[#52606D]">
+              Si no ves el correo en tu bandeja principal, revisa la carpeta de{" "}
+              <strong className="text-[#0F3D2E]">Spam o Promociones</strong>.
+            </div>
+
+            {resendFeedback && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                {resendFeedback}
+              </div>
+            )}
+
+            {verificationPending.devVerificationUrl && (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-1.5">
+                <p className="font-bold">
+                  Vista previa en desarrollo (SMTP_PASS vacío):
+                </p>
+                <a
+                  href={verificationPending.devVerificationUrl}
+                  className="inline-block font-bold text-[#C82333] underline break-all"
+                >
+                  Confirmar cuenta ahora
+                </a>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleResendEmail}
+                disabled={resending}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-[#0F3D2E]/25 bg-white hover:bg-[#0F3D2E]/5 disabled:opacity-60 text-[#0F3D2E] text-xs font-bold transition"
+              >
+                {resending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                Reenviar correo de confirmación
+              </button>
+
+              <Link
+                href="/login"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#C82333] hover:bg-[#a91c2a] text-white text-xs font-bold shadow-md transition"
+              >
+                Ir a Iniciar Sesión
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0F3D2E] via-[#0C3125] to-[#09261C] py-10 px-4">

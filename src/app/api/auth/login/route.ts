@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie } from "@/lib/auth";
+import { isUserPendingVerification } from "@/lib/email-verification";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Correo electrónico inválido").toLowerCase(),
@@ -36,6 +37,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Correo electrónico o contraseña incorrectos." },
         { status: 401 }
+      );
+    }
+
+    const pendingVerification = await isUserPendingVerification(user.id, user.role);
+    if (pendingVerification) {
+      return NextResponse.json(
+        {
+          error:
+            "Debes confirmar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada o reenvía el enlace.",
+          code: "EMAIL_NOT_VERIFIED",
+          email: user.email,
+        },
+        { status: 403 }
       );
     }
 

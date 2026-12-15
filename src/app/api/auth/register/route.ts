@@ -2,10 +2,17 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { setSessionCookie } from "@/lib/auth";
+import {
+  createEmailVerificationToken,
+  getAppBaseUrl,
+} from "@/lib/auth";
+import { createPendingVerification } from "@/lib/email-verification";
 import { createSubscriptionWithInstallments } from "@/lib/subscriptions";
 import { formatDateTimeEcuador } from "@/lib/contract";
-import { sendWelcomeContractEmail } from "@/lib/mailer";
+import {
+  sendAccountVerificationEmail,
+  sendWelcomeContractEmail,
+} from "@/lib/mailer";
 
 const registerSchema = z.object({
   name: z.string().trim().min(3, "Ingresa tu nombre completo"),
@@ -115,11 +122,18 @@ export async function POST(request: Request) {
       });
     }
 
-    await setSessionCookie({
+    await createPendingVerification(user.id);
+    const verificationToken = await createEmailVerificationToken({
       userId: user.id,
       email: user.email,
-      name: user.name,
-      role: user.role,
+    });
+    const verificationUrl = `${getAppBaseUrl(request)}/verify-email?token=${encodeURIComponent(
+      verificationToken
+    )}`;
+    const verifyMail = await sendAccountVerificationEmail({
+      clientName: user.name,
+      clientEmail: user.email,
+      verificationUrl,
     });
 
     return NextResponse.json(
@@ -131,6 +145,11 @@ export async function POST(request: Request) {
           role: user.role,
         },
         subscriptionId: createdSubscription?.id ?? null,
+        requiresVerification: true,
+        emailSent: verifyMail.sent,
+        ...(process.env.NODE_ENV !== "production" && !verifyMail.sent
+          ? { devVerificationUrl: verificationUrl }
+          : {}),
       },
       { status: 201 }
     );

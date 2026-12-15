@@ -156,3 +156,12 @@ model SystemSetting {
   campaignYear  Int      @default(2027)
   updatedAt     DateTime @updatedAt
 }
+
+model EmailVerification {
+  userId     String    @id @db.VarChar(191)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("email_verifications")
+}

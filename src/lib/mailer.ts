@@ -314,3 +314,91 @@ export async function sendRecipeBroadcastEmails(params: {
 
   return { sentCount, failedCount, skippedCount };
 }
+
+export async function sendAccountVerificationEmail(params: {
+  clientName: string;
+  clientEmail: string;
+  verificationUrl: string;
+}) {
+  if (!getTransporter()) {
+    console.info(
+      `[SMTP DEV PREVIEW] Enlace de confirmación (${params.clientEmail}): ${params.verificationUrl}`
+    );
+  }
+
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      ¡Hola, <strong>${params.clientName}</strong>! 🎄
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Gracias por registrarte en <strong>${COMPANY_INFO.brandName} — ${COMPANY_INFO.campaignName}</strong>.
+      Para activar tu cuenta y poder ingresar a tu Portal del Cliente, confirma tu dirección de correo electrónico haciendo clic en el siguiente botón:
+    </p>
+    <div style="text-align:center;margin:24px 0;">
+      <a href="${params.verificationUrl}" style="display:inline-block;background:#C82333;color:#FFFFFF;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:14px;">
+        Confirmar mi Cuenta
+      </a>
+    </div>
+    <p style="font-size:12px;color:#52606D;line-height:1.6;margin:0 0 10px 0;">
+      Si el botón no funciona, copia y pega este enlace en tu navegador:<br/>
+      <a href="${params.verificationUrl}" style="color:#0F3D2E;word-break:break-all;">${params.verificationUrl}</a>
+    </p>
+    <p style="font-size:12px;color:#52606D;margin:14px 0 0 0;">
+      Este enlace es válido por <strong>48 horas</strong>. Si no creaste esta cuenta, puedes ignorar este mensaje.
+    </p>
+  `;
+
+  return sendMailSafe({
+    to: params.clientEmail,
+    subject: `✉️ Confirma tu cuenta — ${COMPANY_INFO.brandName} ${COMPANY_INFO.campaignYear}`,
+    html: wrapFestiveEmail(
+      "Confirma tu Correo Electrónico",
+      `Activación de Cuenta • ${COMPANY_INFO.campaignName}`,
+      body
+    ),
+  });
+}
+
+export async function sendPasswordResetEmail(params: {
+  clientName: string;
+  clientEmail: string;
+  resetUrl: string;
+}) {
+  if (!getTransporter()) {
+    console.info(
+      `[SMTP DEV PREVIEW] Enlace de restablecimiento (${params.clientEmail}): ${params.resetUrl}`
+    );
+  }
+
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Hola, <strong>${params.clientName}</strong>:
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Recibimos una solicitud para restablecer la contraseña de tu cuenta en <strong>${COMPANY_INFO.brandName}</strong>.
+      Haz clic en el siguiente botón para crear una nueva contraseña:
+    </p>
+    <div style="text-align:center;margin:24px 0;">
+      <a href="${params.resetUrl}" style="display:inline-block;background:#C82333;color:#FFFFFF;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:14px;">
+        Restablecer Contraseña
+      </a>
+    </div>
+    <p style="font-size:12px;color:#52606D;line-height:1.6;margin:0 0 10px 0;">
+      Si el botón no funciona, copia y pega este enlace en tu navegador:<br/>
+      <a href="${params.resetUrl}" style="color:#0F3D2E;word-break:break-all;">${params.resetUrl}</a>
+    </p>
+    <p style="font-size:12px;color:#52606D;margin:14px 0 0 0;">
+      Este enlace es de un solo uso y caduca en <strong>1 hora</strong>. Si no solicitaste este cambio, puedes ignorar este correo de forma segura.
+    </p>
+  `;
+
+  return sendMailSafe({
+    to: params.clientEmail,
+    subject: `🔐 Restablecer contraseña — ${COMPANY_INFO.brandName} ${COMPANY_INFO.campaignYear}`,
+    html: wrapFestiveEmail(
+      "Restablecimiento de Contraseña",
+      `Solicitud de Seguridad • ${COMPANY_INFO.campaignName}`,
+      body
+    ),
+  });
+}
