@@ -33,13 +33,37 @@ const STEPS = [
     icon: Gift,
     title: "Recibe tu canasta en Diciembre",
     description:
-      "Al completar tus 11 mensualidades disfrutas una Navidad abundante con entrega sin recargos: ¡el transporte corre por cuenta de INEGO!",
+      "Al completar tus 11 mensualidades disfrutas una Navidad abundante con tu canasta completa lista para celebrar en diciembre.",
   },
 ];
 
 export default function HeroSection() {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#0F3D2E] via-[#0C3125] to-[#09261C] text-[#FAF8F5]">
+      {/* Top Promotional Free Transport Bar */}
+      <div className="relative z-10 bg-gradient-to-r from-[#8E1622] via-[#C82333] to-[#8E1622] border-b border-[#D4AF37]/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-center text-xs sm:text-sm text-white">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0F3D2E] border border-[#D4AF37]/60 text-[#F3E5AB] text-[10px] font-extrabold uppercase tracking-[0.14em]">
+            <Sparkles className="w-3 h-3 text-[#D4AF37]" />
+            Promoción 2027
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Truck className="w-4 h-4 text-[#F3E5AB] shrink-0" />
+            <span>
+              ¡Transporte <strong className="text-[#F3E5AB]">100% GRATIS</strong>{" "}
+              por cuenta de INEGO INDUSTRIAS! Sin fletes ni recargos ocultos en diciembre.
+            </span>
+          </span>
+          <a
+            href="#combos"
+            className="inline-flex items-center gap-1 font-bold text-[#F3E5AB] hover:text-white underline underline-offset-4 transition"
+          >
+            Aprovechar beneficio
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </div>
+
       {/* Decorative subtle glow */}
       <div
         aria-hidden="true"
@@ -95,10 +119,6 @@ export default function HeroSection() {
           </div>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm text-[#FAF8F5]/75">
-            <span className="inline-flex items-center gap-1.5 text-[#F3E5AB] font-semibold">
-              <Truck className="w-4 h-4 text-[#D4AF37]" />
-              Transporte 100% GRATIS (Asumido por INEGO)
-            </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-[#D4AF37]" />
               Contrato Digital y Recibos Oficiales
@@ -110,47 +130,8 @@ export default function HeroSection() {
           </div>
         </motion.div>
 
-        {/* Promotional Free Transport Banner */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.12 }}
-          className="mt-12 rounded-2xl bg-gradient-to-r from-[#C82333] via-[#B01C2B] to-[#C82333] p-[1.5px] shadow-2xl shadow-black/30"
-        >
-          <div className="rounded-2xl bg-gradient-to-r from-[#164A38] via-[#0F3D2E] to-[#164A38] px-6 py-5 sm:px-8 sm:py-6 flex flex-col lg:flex-row items-center justify-between gap-5 border border-[#D4AF37]/40">
-            <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D4AF37] to-[#b08d22] text-[#0F3D2E] flex items-center justify-center shrink-0 shadow-lg">
-                <Truck className="w-7 h-7" />
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#C82333] text-white text-[10px] font-extrabold uppercase tracking-[0.16em] mb-1.5">
-                  <Sparkles className="w-3 h-3 text-[#F3E5AB]" />
-                  Promoción Especial Campaña 2027
-                </div>
-                <h2 className="font-serif text-xl sm:text-2xl font-bold text-white leading-snug">
-                  ¡Transporte <span className="text-[#D4AF37]">100% GRATIS</span>{" "}
-                  por cuenta de INEGO INDUSTRIAS!
-                </h2>
-                <p className="text-xs sm:text-sm text-[#FAF8F5]/85 mt-1 max-w-2xl">
-                  Olvídate de gastos de flete o recargos ocultos en diciembre:
-                  nosotros cubrimos el transporte de tu Canasta Navideña para que
-                  tú solo te preocupes por disfrutar con tu familia.
-                </p>
-              </div>
-            </div>
-
-            <a
-              href="#combos"
-              className="w-full lg:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#D4AF37] hover:bg-[#e5c14f] text-[#0F3D2E] font-extrabold text-sm shadow-lg transition"
-            >
-              Aprovechar Beneficio
-              <ArrowRight className="w-4 h-4" />
-            </a>
-          </div>
-        </motion.div>
-
         {/* 3-Step Flow */}
-        <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5">
           {STEPS.map((item, idx) => {
             const Icon = item.icon;
             return (
