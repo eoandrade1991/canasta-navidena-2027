@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { CatalogCombo } from "@/lib/catalog";
+import type { SiteConfigData } from "@/lib/constants";
 import { formatDateTimeEcuador } from "@/lib/contract";
 import ContractModal from "@/components/ContractModal";
 
@@ -22,6 +23,7 @@ interface RegisterFormProps {
   initialComboCode?: string;
   initialReferralCode?: string;
   dueDayOfMonth: number;
+  siteConfig?: SiteConfigData;
 }
 
 export default function RegisterForm({
@@ -29,6 +31,7 @@ export default function RegisterForm({
   initialComboCode,
   initialReferralCode,
   dueDayOfMonth,
+  siteConfig,
 }: RegisterFormProps) {
   const router = useRouter();
 
@@ -582,6 +585,7 @@ export default function RegisterForm({
           valorMensual: monthlyStr,
           valorTotal: totalStr,
           diaLimite: dueDayOfMonth,
+          siteConfig,
         }}
       />
     </div>

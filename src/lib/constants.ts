@@ -1,3 +1,18 @@
+export interface BankAccountInfo {
+  bank: string;
+  accountType: string;
+  accountNumber: string;
+  holder: string;
+}
+
+export interface SiteConfigData {
+  phone: string;
+  whatsappUrl: string;
+  email: string;
+  responsibleName: string;
+  bankAccounts: BankAccountInfo[];
+}
+
 export const COMPANY_INFO = {
   brandName: "INEGO INDUSTRIAS",
   campaignName: "Canasta Navideña 2027",
@@ -9,7 +24,7 @@ export const COMPANY_INFO = {
   totalInstallments: 11,
 } as const;
 
-export const BANK_ACCOUNTS = [
+export const BANK_ACCOUNTS: BankAccountInfo[] = [
   {
     bank: "Banco Bolivariano",
     accountType: "Cuenta de Ahorros",
@@ -28,7 +43,32 @@ export const BANK_ACCOUNTS = [
     accountNumber: "3670843",
     holder: "Inez Espin Ayala",
   },
-] as const;
+];
+
+export const DEFAULT_SITE_CONFIG: SiteConfigData = {
+  phone: COMPANY_INFO.phone,
+  whatsappUrl: COMPANY_INFO.whatsappUrl,
+  email: COMPANY_INFO.email,
+  responsibleName: COMPANY_INFO.responsibleName,
+  bankAccounts: BANK_ACCOUNTS,
+};
+
+export function normalizeWhatsappUrl(phoneOrUrl: string): string {
+  const trimmed = (phoneOrUrl || "").trim();
+  if (trimmed.startsWith("https://wa.me/") || trimmed.startsWith("http://wa.me/")) {
+    return trimmed;
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return COMPANY_INFO.whatsappUrl;
+  // Convert local Ecuador 09XXXXXXXX mobile format to +5939XXXXXXXX
+  const intlDigits =
+    digits.startsWith("0") && digits.length === 10
+      ? `593${digits.slice(1)}`
+      : digits.length === 9
+        ? `593${digits}`
+        : digits;
+  return `https://wa.me/${intlDigits}`;
+}
 
 export const INSTALLMENT_MONTHS = [
   { monthNumber: 1, monthName: "Enero" },
@@ -86,6 +126,9 @@ export const DIGITAL_CONTRACT_CLAUSES: string[] = [
   "6. MODIFICACIONES O CANCELACIONES: En caso de fuerza mayor o solicitud de cambio de combo, el cliente deberá comunicarse directamente con la administración con al menos 30 días de anticipación al cierre de la campaña.",
 ];
 
-export function buildWhatsappUrl(message: string): string {
-  return `${COMPANY_INFO.whatsappUrl}?text=${encodeURIComponent(message)}`;
+export function buildWhatsappUrl(message: string, phoneOrUrl?: string): string {
+  const base = phoneOrUrl
+    ? normalizeWhatsappUrl(phoneOrUrl)
+    : COMPANY_INFO.whatsappUrl;
+  return `${base}?text=${encodeURIComponent(message)}`;
 }

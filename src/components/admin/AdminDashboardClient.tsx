@@ -11,12 +11,14 @@ import {
   ChefHat,
   DollarSign,
   Download,
+  Edit3,
   FileText,
   Gift,
+  History,
   Loader2,
   LogOut,
-  Mail,
   MessageCircle,
+  RotateCcw,
   Search,
   Send,
   Settings,
@@ -27,12 +29,22 @@ import {
   UserX,
   X,
 } from "lucide-react";
-import { buildWhatsappUrl, INSTALLMENT_MONTHS } from "@/lib/constants";
+import {
+  buildWhatsappUrl,
+  DEFAULT_SITE_CONFIG,
+  INSTALLMENT_MONTHS,
+  type SiteConfigData,
+} from "@/lib/constants";
 import type {
   DashboardInstallment,
   DashboardSubscription,
 } from "@/components/dashboard/DashboardClient";
 import type { AdminReferralItem, AdminReferralsData } from "@/lib/referrals";
+import type { InstallmentPaymentItem } from "@/lib/installment-payments";
+import type { AdminCancellationItem } from "@/lib/cancellations";
+import AdminAuditTab from "@/components/admin/AdminAuditTab";
+import AdminCorporateTab from "@/components/admin/AdminCorporateTab";
+import AdminSiteSettingsCard from "@/components/admin/AdminSiteSettingsCard";
 
 interface AdminKpis {
   totalClients: number;
@@ -43,6 +55,8 @@ interface AdminKpis {
   totalRevenue: number;
   overdueInstallments: number;
   pendingQuotes: number;
+  pendingCancellations: number;
+  activeCorporateOrders: number;
   totalReferrals: number;
   earnedReferralsPending: number;
 }
@@ -138,12 +152,17 @@ const SAMPLE_RECIPE_HTML = `<p>¡Hola familia INEGO INDUSTRIAS! 🎄</p>
 
 export default function AdminDashboardClient({
   adminName,
+  initialSiteConfig,
 }: {
   adminName: string;
+  initialSiteConfig?: SiteConfigData;
 }) {
   const router = useRouter();
+  const [siteConfig, setSiteConfig] = useState<SiteConfigData>(
+    initialSiteConfig || DEFAULT_SITE_CONFIG
+  );
   const [activeTab, setActiveTab] = useState<
-    "clients" | "disabled" | "referrals" | "quotes" | "recipes" | "settings"
+    "clients" | "disabled" | "referrals" | "quotes" | "audit" | "recipes" | "settings"
   >("clients");
 
   // Overview & Settings
@@ -156,6 +175,8 @@ export default function AdminDashboardClient({
     totalRevenue: 0,
     overdueInstallments: 0,
     pendingQuotes: 0,
+    pendingCancellations: 0,
+    activeCorporateOrders: 0,
     totalReferrals: 0,
     earnedReferralsPending: 0,
   });
@@ -196,11 +217,31 @@ export default function AdminDashboardClient({
     null
   );
 
-  // Payment modal
+  // Payment modal (supports partial payments, edit, and undo)
   const [payTarget, setPayTarget] = useState<SelectedPayTarget | null>(null);
+  const [payAmount, setPayAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
   const [referenceNumber, setReferenceNumber] = useState("");
+  const [payNotes, setPayNotes] = useState("");
   const [submittingPay, setSubmittingPay] = useState(false);
+  const [editingPayItem, setEditingPayItem] =
+    useState<InstallmentPaymentItem | null>(null);
+  const [editPayAmount, setEditPayAmount] = useState("");
+  const [editPayMethod, setEditPayMethod] = useState(PAYMENT_METHODS[0]);
+  const [editPayRef, setEditPayRef] = useState("");
+  const [editPayNotes, setEditPayNotes] = useState("");
+  const [undoPayItem, setUndoPayItem] = useState<InstallmentPaymentItem | null>(
+    null
+  );
+  const [undoPayReason, setUndoPayReason] = useState("");
+
+  // Cancellation requests
+  const [cancellations, setCancellations] = useState<AdminCancellationItem[]>(
+    []
+  );
+  const [resolvingCancelId, setResolvingCancelId] = useState<string | null>(
+    null
+  );
 
   // Corporate quotes
   const [quotes, setQuotes] = useState<CorporateQuoteItem[]>([]);
@@ -234,6 +275,17 @@ export default function AdminDashboardClient({
       if (data.settings?.dueDayOfMonth) {
         setDueDayOfMonth(data.settings.dueDayOfMonth);
       }
+      if (data.siteConfig) {
+        setSiteConfig(data.siteConfig);
+      }
+    }
+  }, []);
+
+  const fetchCancellations = useCallback(async () => {
+    const res = await fetch("/api/admin/cancellations");
+    if (res.ok) {
+      const data = await res.json();
+      setCancellations(data.requests || []);
     }
   }, []);
 
@@ -316,8 +368,9 @@ export default function AdminDashboardClient({
   useEffect(() => {
     fetchOverview();
     fetchClients("");
+    fetchCancellations();
     fetchSmtpConfig();
-  }, [fetchOverview, fetchClients, fetchSmtpConfig]);
+  }, [fetchOverview, fetchClients, fetchCancellations, fetchSmtpConfig]);
 
   useEffect(() => {
     if (activeTab === "disabled") fetchDisabledClients(disabledSearchQuery);
@@ -444,6 +497,40 @@ export default function AdminDashboardClient({
     }
   }
 
+  async function handleResolveCancellation(
+    requestId: string,
+    decision: "approve" | "reject"
+  ) {
+    setResolvingCancelId(requestId);
+    try {
+      const res = await fetch(`/api/admin/cancellations/${requestId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo resolver la solicitud.");
+      } else {
+        showToast(
+          "success",
+          decision === "approve"
+            ? "Cancelación aprobada. El pedido cambió a CANCELADA conservando su historial."
+            : "Solicitud rechazada. El pedido sigue activo."
+        );
+        await Promise.all([
+          fetchCancellations(),
+          fetchClients(searchQuery),
+          fetchOverview(),
+        ]);
+      }
+    } catch {
+      showToast("error", "Error de conexión al resolver cancelación.");
+    } finally {
+      setResolvingCancelId(null);
+    }
+  }
+
   async function handleRecordPayment(e: React.FormEvent) {
     e.preventDefault();
     if (!payTarget) return;
@@ -455,19 +542,35 @@ export default function AdminDashboardClient({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ paymentMethod, referenceNumber }),
+          body: JSON.stringify({
+            amount: Number(payAmount),
+            paymentMethod,
+            referenceNumber,
+            notes: payNotes.trim() || undefined,
+          }),
         }
       );
       const data = await res.json();
       if (!res.ok) {
         showToast("error", data.error || "No se pudo registrar el pago.");
       } else {
-        showToast(
-          "success",
-          `Pago confirmado (${payTarget.installment.monthName}). Recibo: ${data.installment.receiptCode}`
-        );
-        setPayTarget(null);
+        showToast("success", data.message || "Pago registrado con éxito.");
         setReferenceNumber("");
+        setPayNotes("");
+        setPayTarget((prev) =>
+          prev && data.installment
+            ? {
+                ...prev,
+                installment: {
+                  ...prev.installment,
+                  ...data.installment,
+                },
+              }
+            : null
+        );
+        if (data.installment?.remainingAmount !== undefined) {
+          setPayAmount(Number(data.installment.remainingAmount).toFixed(2));
+        }
         await Promise.all([
           fetchClients(searchQuery),
           fetchDisabledClients(disabledSearchQuery),
@@ -477,6 +580,109 @@ export default function AdminDashboardClient({
       }
     } catch {
       showToast("error", "Error de conexión al registrar el pago.");
+    } finally {
+      setSubmittingPay(false);
+    }
+  }
+
+  async function handleEditPayment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!payTarget || !editingPayItem) return;
+    setSubmittingPay(true);
+    try {
+      const res = await fetch(
+        `/api/admin/installments/${payTarget.installment.id}/pay`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentId: editingPayItem.id,
+            amount: Number(editPayAmount),
+            paymentMethod: editPayMethod,
+            referenceNumber: editPayRef,
+            notes: editPayNotes.trim() || undefined,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo editar el pago.");
+      } else {
+        showToast("success", data.message || "Pago actualizado.");
+        setEditingPayItem(null);
+        setPayTarget((prev) =>
+          prev && data.installment
+            ? {
+                ...prev,
+                installment: {
+                  ...prev.installment,
+                  ...data.installment,
+                },
+              }
+            : prev
+        );
+        if (data.installment?.remainingAmount !== undefined) {
+          setPayAmount(Number(data.installment.remainingAmount).toFixed(2));
+        }
+        await Promise.all([
+          fetchClients(searchQuery),
+          fetchDisabledClients(disabledSearchQuery),
+          fetchReferrals(referralsSearchQuery),
+          fetchOverview(),
+        ]);
+      }
+    } catch {
+      showToast("error", "Error de conexión al editar el pago.");
+    } finally {
+      setSubmittingPay(false);
+    }
+  }
+
+  async function handleUndoPayment() {
+    if (!payTarget || !undoPayItem) return;
+    setSubmittingPay(true);
+    try {
+      const res = await fetch(
+        `/api/admin/installments/${payTarget.installment.id}/pay`,
+        {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentId: undoPayItem.id,
+            reason: undoPayReason.trim() || undefined,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("error", data.error || "No se pudo deshacer el pago.");
+      } else {
+        showToast("success", data.message || "Pago revertido.");
+        setUndoPayItem(null);
+        setUndoPayReason("");
+        setPayTarget((prev) =>
+          prev && data.installment
+            ? {
+                ...prev,
+                installment: {
+                  ...prev.installment,
+                  ...data.installment,
+                },
+              }
+            : prev
+        );
+        if (data.installment?.remainingAmount !== undefined) {
+          setPayAmount(Number(data.installment.remainingAmount).toFixed(2));
+        }
+        await Promise.all([
+          fetchClients(searchQuery),
+          fetchDisabledClients(disabledSearchQuery),
+          fetchReferrals(referralsSearchQuery),
+          fetchOverview(),
+        ]);
+      }
+    } catch {
+      showToast("error", "Error de conexión al revertir el pago.");
     } finally {
       setSubmittingPay(false);
     }
@@ -707,7 +913,8 @@ export default function AdminDashboardClient({
                     .filter((i) => i.status === "ATRASADO").length;
 
                   const whatsappHref = buildWhatsappUrl(
-                    `Hola ${client.name}, te escribimos de INEGO INDUSTRIAS respecto a tu Canasta Navideña 2027.`
+                    `Hola ${client.name}, te escribimos de INEGO INDUSTRIAS respecto a tu Canasta Navideña 2027.`,
+                    siteConfig.whatsappUrl
                   );
 
                   const disabledDateLabel = client.disabledAt
@@ -831,6 +1038,17 @@ export default function AdminDashboardClient({
                                 <span className="px-1.5 py-0.5 rounded bg-[#0F3D2E]/10 text-[#0F3D2E] font-bold">
                                   {paidCount}/{sub.combo.totalMonths}
                                 </span>
+                                {sub.status !== "ACTIVA" && (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded font-bold ${
+                                      sub.status === "CANCELADA"
+                                        ? "bg-slate-200 text-slate-700"
+                                        : "bg-emerald-100 text-emerald-800"
+                                    }`}
+                                  >
+                                    {sub.status}
+                                  </span>
+                                )}
                                 <a
                                   href={`/api/subscriptions/${sub.id}/contract-pdf`}
                                   className="inline-flex items-center gap-1 text-[#0F3D2E] hover:text-[#C82333] font-bold underline underline-offset-2"
@@ -859,6 +1077,12 @@ export default function AdminDashboardClient({
 
                               const isPaid = inst.status === "PAGADO";
                               const isOverdue = inst.status === "ATRASADO";
+                              const paidAmt =
+                                inst.paidAmount ?? (isPaid ? inst.amount : 0);
+                              const remainingAmt =
+                                inst.remainingAmount ??
+                                Math.max(0, inst.amount - paidAmt);
+                              const isPartial = !isPaid && paidAmt > 0;
 
                               return (
                                 <td
@@ -874,13 +1098,17 @@ export default function AdminDashboardClient({
                                         contractCode: sub.contractCode,
                                         installment: inst,
                                       });
-                                      setReferenceNumber(
-                                        inst.referenceNumber || ""
-                                      );
+                                      setPayAmount(remainingAmt.toFixed(2));
+                                      setReferenceNumber("");
+                                      setPayNotes("");
+                                      setEditingPayItem(null);
+                                      setUndoPayItem(null);
                                     }}
                                     className={`w-full rounded-lg px-2 py-1.5 border text-center transition cursor-pointer ${
                                       isPaid
                                         ? "bg-emerald-100 border-emerald-400 text-emerald-900 hover:bg-emerald-200"
+                                        : isPartial
+                                        ? "bg-amber-100 border-amber-400 text-amber-950 hover:bg-amber-200"
                                         : isOverdue
                                         ? "bg-red-100 border-[#C82333] text-[#C82333] hover:bg-red-200"
                                         : "bg-[#FAF8F5] border-slate-200 text-[#0F3D2E] hover:border-[#D4AF37] hover:bg-amber-50/40"
@@ -890,14 +1118,18 @@ export default function AdminDashboardClient({
                                       {isPaid && (
                                         <CheckCircle2 className="w-3 h-3 shrink-0" />
                                       )}
-                                      {isOverdue && (
+                                      {isOverdue && !isPartial && (
                                         <AlertTriangle className="w-3 h-3 shrink-0" />
                                       )}
-                                      ${inst.amount.toFixed(2)}
+                                      {isPartial
+                                        ? `$${paidAmt.toFixed(2)}/${inst.amount.toFixed(2)}`
+                                        : `$${inst.amount.toFixed(2)}`}
                                     </span>
                                     <span className="block text-[9px] font-bold uppercase tracking-wide mt-0.5 opacity-90">
                                       {isPaid
                                         ? "Pagado"
+                                        : isPartial
+                                        ? "Abonado"
                                         : isOverdue
                                         ? "Atrasado"
                                         : "Pagar"}
@@ -1071,6 +1303,11 @@ export default function AdminDashboardClient({
                 label: `Corporativas (${kpis.pendingQuotes})`,
                 icon: Building2,
               },
+              {
+                id: "audit",
+                label: "Auditoría",
+                icon: History,
+              },
               { id: "recipes", label: "Recetas y Difusión", icon: ChefHat },
               { id: "settings", label: "Configuración", icon: Settings },
             ] as const
@@ -1100,6 +1337,65 @@ export default function AdminDashboardClient({
         {/* TAB 1: CLIENTS & PAYMENTS (EXCEL-STYLE MATRIX TABLE) */}
         {activeTab === "clients" && (
           <div className="space-y-4">
+            {/* Pending Cancellation Requests Banner */}
+            {cancellations.filter((c) => c.status === "PENDIENTE").length >
+              0 && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-3 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-[#C82333]" />
+                    Solicitudes de Cancelación Pendientes (
+                    {cancellations.filter((c) => c.status === "PENDIENTE").length}
+                    )
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {cancellations
+                    .filter((c) => c.status === "PENDIENTE")
+                    .map((req) => (
+                      <div
+                        key={req.id}
+                        className="rounded-xl bg-white border border-amber-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-[#0F3D2E]">
+                            {req.user.name} — {req.subscription.comboName} (
+                            {req.subscription.contractCode})
+                          </p>
+                          <p className="text-[#52606D]">
+                            {req.subscription.paidInstallments}/
+                            {req.subscription.totalMonths} cuotas pagadas • Motivo:{" "}
+                            {req.reason || "No especificado"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={resolvingCancelId === req.id}
+                            onClick={() =>
+                              handleResolveCancellation(req.id, "reject")
+                            }
+                            className="px-3 py-1.5 rounded-lg border border-[#0F3D2E]/20 hover:bg-slate-100 text-[#0F3D2E] font-semibold"
+                          >
+                            Rechazar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={resolvingCancelId === req.id}
+                            onClick={() =>
+                              handleResolveCancellation(req.id, "approve")
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-[#C82333] hover:bg-[#a91d2b] text-white font-semibold"
+                          >
+                            Aprobar Cancelación
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
             {/* Search & Legend Toolbar */}
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-[#0F3D2E]/15 shadow-sm">
               <div className="relative flex-1 max-w-md">
@@ -1122,6 +1418,10 @@ export default function AdminDashboardClient({
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
                   Pagado
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                  Abono parcial
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-400" />
@@ -1415,96 +1715,22 @@ export default function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB 4: CORPORATE QUOTES */}
+        {/* TAB 4: CORPORATE QUOTES & ORDERS */}
         {activeTab === "quotes" && (
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 shadow-sm overflow-hidden">
-            <div className="px-4 py-4 sm:px-6 border-b border-[#0F3D2E]/10 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
-                Solicitudes Corporativas (10+ canastas)
-              </h2>
-              <span className="text-xs font-semibold text-[#52606D]">
-                {quotes.length} registro(s)
-              </span>
-            </div>
-
-            {loadingQuotes ? (
-              <div className="p-10 text-center text-xs text-[#52606D]">
-                Cargando cotizaciones...
-              </div>
-            ) : quotes.length === 0 ? (
-              <div className="p-10 text-center text-sm text-[#52606D]">
-                Todavía no hay solicitudes corporativas registradas.
-              </div>
-            ) : (
-              <div className="divide-y divide-[#0F3D2E]/10">
-                {quotes.map((q) => (
-                  <div
-                    key={q.id}
-                    className="p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-serif text-lg font-bold text-[#0F3D2E]">
-                          {q.companyName}
-                        </h3>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/25 text-[#0F3D2E] text-xs font-extrabold">
-                          {q.quantity} canastas
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#52606D]">
-                        Contacto: <strong>{q.contactName}</strong> • {q.email} •{" "}
-                        {q.phone}
-                      </p>
-                      {q.notes && (
-                        <p className="text-xs text-[#2C3531] bg-[#FAF8F5] p-2.5 rounded-lg border border-[#0F3D2E]/10 mt-1">
-                          {q.notes}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <select
-                        value={q.status}
-                        onChange={(e) =>
-                          handleQuoteStatusChange(
-                            q.id,
-                            e.target.value as CorporateQuoteItem["status"]
-                          )
-                        }
-                        className="px-3 py-2 rounded-xl border border-[#0F3D2E]/20 bg-[#FAF8F5] text-xs font-bold text-[#0F3D2E]"
-                      >
-                        <option value="PENDIENTE">PENDIENTE</option>
-                        <option value="CONTACTADO">CONTACTADO</option>
-                        <option value="COTIZADO">COTIZADO</option>
-                        <option value="CERRADO">CERRADO</option>
-                      </select>
-
-                      <a
-                        href={buildWhatsappUrl(
-                          `Hola ${q.contactName} de ${q.companyName}, te contactamos de INEGO INDUSTRIAS respecto a tu cotización de ${q.quantity} canastas navideñas 2027.`
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] text-[#082414] text-xs font-bold"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        WhatsApp
-                      </a>
-
-                      <a
-                        href={`mailto:${q.email}?subject=Cotización Canastas Navideñas 2027 - INEGO INDUSTRIAS`}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0F3D2E] text-white text-xs font-semibold"
-                      >
-                        <Mail className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        Correo
-                      </a>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <AdminCorporateTab
+            quotes={quotes}
+            loadingQuotes={loadingQuotes}
+            onQuoteStatusChange={handleQuoteStatusChange}
+            onRefreshAll={async () => {
+              await Promise.all([fetchQuotes(), fetchOverview()]);
+            }}
+            showToast={showToast}
+            paymentMethods={PAYMENT_METHODS}
+          />
         )}
+
+        {/* TAB 5: AUDIT LOG */}
+        {activeTab === "audit" && <AdminAuditTab />}
 
         {/* TAB 3: RECIPES & BROADCAST */}
         {activeTab === "recipes" && (
@@ -1750,7 +1976,18 @@ export default function AdminDashboardClient({
 
         {/* TAB 4: SETTINGS */}
         {activeTab === "settings" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <div className="space-y-6">
+            <AdminSiteSettingsCard
+              siteConfig={siteConfig}
+              onSaved={(updated) => {
+                setSiteConfig(updated);
+                fetchOverview();
+                fetchSmtpConfig();
+              }}
+              showToast={showToast}
+            />
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-4 sm:p-6 shadow-sm space-y-5">
               <div>
                 <h2 className="font-serif text-xl font-bold text-[#0F3D2E]">
@@ -1911,6 +2148,7 @@ export default function AdminDashboardClient({
               )}
             </div>
           </div>
+          </div>
         )}
       </main>
 
@@ -1943,115 +2181,336 @@ export default function AdminDashboardClient({
                 </button>
               </div>
 
-              {payTarget.installment.status === "PAGADO" ? (
-                <div className="p-4 sm:p-6 space-y-4 text-sm">
-                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    Esta cuota ya está marcada como PAGADA.
-                  </div>
+              {(() => {
+                const inst = payTarget.installment;
+                const isPaid = inst.status === "PAGADO";
+                const paidAmt = inst.paidAmount ?? (isPaid ? inst.amount : 0);
+                const remainingAmt =
+                  inst.remainingAmount ?? Math.max(0, inst.amount - paidAmt);
+                const activePays = inst.payments || [];
 
-                  <div className="space-y-1.5 text-xs text-[#2C3531]">
-                    <p>
-                      <strong>Cliente:</strong> {payTarget.clientName}
-                    </p>
-                    <p>
-                      <strong>Recibo:</strong>{" "}
-                      <span className="font-mono font-bold">
-                        {payTarget.installment.receiptCode}
-                      </span>
-                    </p>
-                    <p>
-                      <strong>Método:</strong>{" "}
-                      {payTarget.installment.paymentMethod}
-                    </p>
-                    <p>
-                      <strong>Comprobante:</strong>{" "}
-                      {payTarget.installment.referenceNumber}
-                    </p>
-                  </div>
+                return (
+                  <div className="p-4 sm:p-6 space-y-4 text-xs">
+                    <div className="text-[#52606D] space-y-0.5">
+                      <p>
+                        <strong className="text-[#0F3D2E]">Cliente:</strong>{" "}
+                        {payTarget.clientName}
+                      </p>
+                      <p>
+                        <strong className="text-[#0F3D2E]">Combo:</strong>{" "}
+                        {payTarget.comboName}
+                      </p>
+                    </div>
 
-                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setPayTarget(null)}
-                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-center"
-                    >
-                      Cerrar
-                    </button>
-                    <a
-                      href={`/api/installments/${payTarget.installment.id}/receipt-pdf`}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
-                    >
-                      <Download className="w-4 h-4" />
-                      Descargar Recibo PDF
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleRecordPayment} className="p-4 sm:p-6 space-y-4">
-                  <div className="text-xs text-[#52606D] space-y-0.5">
-                    <p>
-                      <strong className="text-[#0F3D2E]">Cliente:</strong>{" "}
-                      {payTarget.clientName}
-                    </p>
-                    <p>
-                      <strong className="text-[#0F3D2E]">Combo:</strong>{" "}
-                      {payTarget.comboName}
-                    </p>
-                  </div>
+                    {/* 3-Metric Summary */}
+                    <div className="grid grid-cols-3 gap-2 rounded-xl bg-white border border-[#0F3D2E]/15 p-3 text-center">
+                      <div>
+                        <span className="text-[10px] text-[#52606D] block">
+                          Cuota
+                        </span>
+                        <strong className="text-sm text-[#0F3D2E]">
+                          ${inst.amount.toFixed(2)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#52606D] block">
+                          Abonado
+                        </span>
+                        <strong className="text-sm text-emerald-700">
+                          ${paidAmt.toFixed(2)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#52606D] block">
+                          Pendiente
+                        </span>
+                        <strong className="text-sm text-[#C82333]">
+                          ${remainingAmt.toFixed(2)}
+                        </strong>
+                      </div>
+                    </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
-                      Método / Banco *
-                    </label>
-                    <select
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
-                    >
-                      {PAYMENT_METHODS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                    {/* Recorded Payments List with Edit & Undo */}
+                    {activePays.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="font-bold text-[#0F3D2E] uppercase tracking-wider text-[11px]">
+                          Pagos / Abonos Registrados ({activePays.length})
+                        </p>
+                        {activePays.map((p) => (
+                          <div
+                            key={p.id}
+                            className="rounded-xl bg-white border border-[#0F3D2E]/15 p-3 space-y-2"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <p className="font-bold text-[#0F3D2E]">
+                                  USD ${p.amount.toFixed(2)} • {p.paymentMethod}
+                                </p>
+                                <p className="text-[11px] text-[#52606D]">
+                                  Ref: {p.referenceNumber} •{" "}
+                                  <span className="font-mono font-bold">
+                                    {p.receiptCode}
+                                  </span>
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <a
+                                  href={`/api/installments/${inst.id}/receipt-pdf?paymentId=${encodeURIComponent(
+                                    p.id
+                                  )}`}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  PDF
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingPayItem(p);
+                                    setEditPayAmount(p.amount.toFixed(2));
+                                    setEditPayMethod(p.paymentMethod);
+                                    setEditPayRef(p.referenceNumber);
+                                    setEditPayNotes(p.notes || "");
+                                    setUndoPayItem(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  Editar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setUndoPayItem(p);
+                                    setUndoPayReason("");
+                                    setEditingPayItem(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-[#C82333] font-bold"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  Deshacer
+                                </button>
+                              </div>
+                            </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
-                      Número de Comprobante / Referencia *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={referenceNumber}
-                      onChange={(e) => setReferenceNumber(e.target.value)}
-                      placeholder="Ej. TRF-8849201"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
-                    />
-                  </div>
+                            {editingPayItem?.id === p.id && (
+                              <form
+                                onSubmit={handleEditPayment}
+                                className="pt-2 border-t border-[#0F3D2E]/10 space-y-2"
+                              >
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-[#0F3D2E] mb-0.5">
+                                      Monto (USD)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0.01"
+                                      required
+                                      value={editPayAmount}
+                                      onChange={(e) =>
+                                        setEditPayAmount(e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#0F3D2E]/20"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-[#0F3D2E] mb-0.5">
+                                      Método
+                                    </label>
+                                    <select
+                                      value={editPayMethod}
+                                      onChange={(e) =>
+                                        setEditPayMethod(e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#0F3D2E]/20 bg-white"
+                                    >
+                                      {PAYMENT_METHODS.map((m) => (
+                                        <option key={m} value={m}>
+                                          {m}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                </div>
+                                <input
+                                  type="text"
+                                  required
+                                  value={editPayRef}
+                                  onChange={(e) =>
+                                    setEditPayRef(e.target.value)
+                                  }
+                                  placeholder="Comprobante"
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#0F3D2E]/20"
+                                />
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingPayItem(null)}
+                                    className="px-2.5 py-1 rounded-lg border"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    disabled={submittingPay}
+                                    className="px-3 py-1 rounded-lg bg-[#0F3D2E] text-white font-semibold"
+                                  >
+                                    Guardar Edición
+                                  </button>
+                                </div>
+                              </form>
+                            )}
 
-                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setPayTarget(null)}
-                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-center"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={submittingPay}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md"
-                    >
-                      {submittingPay && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      Confirmar Pago y Emitir Recibo
-                    </button>
+                            {undoPayItem?.id === p.id && (
+                              <div className="pt-2 border-t border-red-200 space-y-2">
+                                <input
+                                  type="text"
+                                  value={undoPayReason}
+                                  onChange={(e) =>
+                                    setUndoPayReason(e.target.value)
+                                  }
+                                  placeholder="Motivo para deshacer el pago (opcional)"
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-red-300"
+                                />
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setUndoPayItem(null)}
+                                    className="px-2.5 py-1 rounded-lg border"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={submittingPay}
+                                    onClick={handleUndoPayment}
+                                    className="px-3 py-1 rounded-lg bg-[#C82333] text-white font-semibold"
+                                  >
+                                    Confirmar Deshacer Pago
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* New Payment or Partial Payment Form */}
+                    {remainingAmt > 0 ? (
+                      <form
+                        onSubmit={handleRecordPayment}
+                        className="rounded-xl bg-white border border-[#0F3D2E]/15 p-4 space-y-3"
+                      >
+                        <p className="font-bold text-[#0F3D2E]">
+                          Registrar Pago Completo o Abono Parcial
+                        </p>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                            Monto a Pagar / Abonar (USD) *
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            max={remainingAmt}
+                            required
+                            value={payAmount}
+                            onChange={(e) => setPayAmount(e.target.value)}
+                            className="w-full px-3.5 py-2 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm font-bold"
+                          />
+                          <p className="text-[10px] text-[#52606D] mt-1">
+                            Puedes editar este valor si abonó una parte; el resto quedará pendiente.
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                            Método / Banco *
+                          </label>
+                          <select
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value)}
+                            className="w-full px-3.5 py-2 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
+                          >
+                            {PAYMENT_METHODS.map((m) => (
+                              <option key={m} value={m}>
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                            Número de Comprobante / Referencia *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={referenceNumber}
+                            onChange={(e) => setReferenceNumber(e.target.value)}
+                            placeholder="Ej. TRF-8849201"
+                            className="w-full px-3.5 py-2 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#0F3D2E] mb-1">
+                            Nota (opcional)
+                          </label>
+                          <input
+                            type="text"
+                            value={payNotes}
+                            onChange={(e) => setPayNotes(e.target.value)}
+                            placeholder="Ej. Primer abono efectivo"
+                            className="w-full px-3.5 py-2 rounded-xl border border-[#0F3D2E]/20 bg-white text-sm"
+                          />
+                        </div>
+
+                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setPayTarget(null)}
+                            className="w-full sm:w-auto px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold text-center"
+                          >
+                            Cerrar
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={submittingPay}
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md"
+                          >
+                            {submittingPay && (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            )}
+                            Confirmar Pago y Enviar Correo
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          Cuota pagada al 100%. Puedes editar o deshacer cualquier pago arriba.
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setPayTarget(null)}
+                            className="px-4 py-2 rounded-xl border border-[#0F3D2E]/20 text-xs font-semibold"
+                          >
+                            Cerrar
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </form>
-              )}
+                );
+              })()}
             </motion.div>
           </div>
         )}

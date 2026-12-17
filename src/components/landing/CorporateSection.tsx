@@ -2,9 +2,13 @@
 
 import { useState } from "react";
 import { Building2, CheckCircle2, Loader2, MessageCircle, Send } from "lucide-react";
-import { buildWhatsappUrl } from "@/lib/constants";
+import { buildWhatsappUrl, type SiteConfigData } from "@/lib/constants";
 
-export default function CorporateSection() {
+export default function CorporateSection({
+  siteConfig,
+}: {
+  siteConfig?: SiteConfigData;
+}) {
   const [companyName, setCompanyName] = useState("");
   const [contactName, setContactName] = useState("");
   const [email, setEmail] = useState("");
@@ -59,7 +63,8 @@ export default function CorporateSection() {
   const whatsappCorporateUrl = buildWhatsappUrl(
     `Hola INEGO INDUSTRIAS, deseo solicitar una cotización corporativa para la Campaña Canasta Navideña 2027 (pedido de ${
       quantity || "10+"
-    } canastas).`
+    } canastas).`,
+    siteConfig?.whatsappUrl
   );
 
   return (

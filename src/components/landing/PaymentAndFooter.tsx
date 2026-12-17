@@ -13,12 +13,18 @@ import {
   UserCheck,
 } from "lucide-react";
 import {
-  BANK_ACCOUNTS,
   COMPANY_INFO,
+  DEFAULT_SITE_CONFIG,
+  type SiteConfigData,
   buildWhatsappUrl,
 } from "@/lib/constants";
 
-export default function PaymentAndFooter() {
+export default function PaymentAndFooter({
+  siteConfig,
+}: {
+  siteConfig?: SiteConfigData;
+}) {
+  const cfg = siteConfig || DEFAULT_SITE_CONFIG;
   const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
 
   function handleCopy(accountNumber: string) {
@@ -28,7 +34,8 @@ export default function PaymentAndFooter() {
   }
 
   const generalWhatsapp = buildWhatsappUrl(
-    "Hola INEGO INDUSTRIAS, quisiera más información sobre la Campaña Canasta Navideña 2027."
+    "Hola INEGO INDUSTRIAS, quisiera más información sobre la Campaña Canasta Navideña 2027.",
+    cfg.whatsappUrl
   );
 
   return (
@@ -47,14 +54,14 @@ export default function PaymentAndFooter() {
             <p className="mt-2.5 text-sm sm:text-base text-[#52606D]">
               Realiza tus mensualidades por depósito o transferencia a nombre de{" "}
               <strong className="text-[#0F3D2E]">
-                {COMPANY_INFO.responsibleName}
+                {cfg.responsibleName}
               </strong>{" "}
               y envía tu comprobante por WhatsApp para recibir tu recibo digital.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {BANK_ACCOUNTS.map((acc) => {
+            {cfg.bankAccounts.map((acc) => {
               const isCopied = copiedAccount === acc.accountNumber;
               return (
                 <div
@@ -108,19 +115,19 @@ export default function PaymentAndFooter() {
                 Atención al Cliente • {COMPANY_INFO.brandName}
               </p>
               <h3 className="font-serif text-2xl font-bold text-[#0F3D2E]">
-                Responsable: {COMPANY_INFO.responsibleName}
+                Responsable: {cfg.responsibleName}
               </h3>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 text-sm text-[#52606D]">
                 <span className="inline-flex items-center gap-2">
                   <Phone className="w-4 h-4 text-[#0F3D2E]" />
-                  {COMPANY_INFO.phone}
+                  {cfg.phone}
                 </span>
                 <a
-                  href={`mailto:${COMPANY_INFO.email}`}
+                  href={`mailto:${cfg.email}`}
                   className="inline-flex items-center gap-2 hover:text-[#0F3D2E] underline-offset-4 hover:underline break-all"
                 >
                   <Mail className="w-4 h-4 text-[#0F3D2E] shrink-0" />
-                  {COMPANY_INFO.email}
+                  {cfg.email}
                 </a>
               </div>
             </div>
@@ -187,7 +194,7 @@ export default function PaymentAndFooter() {
         className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-[#082414] font-bold text-sm shadow-xl hover:scale-105 transition"
       >
         <MessageCircle className="w-5 h-5" />
-        <span className="hidden sm:inline">WhatsApp 0997829472</span>
+        <span className="hidden sm:inline">WhatsApp {cfg.phone}</span>
       </a>
     </>
   );

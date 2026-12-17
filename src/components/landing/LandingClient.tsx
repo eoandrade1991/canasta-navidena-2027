@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { CatalogCombo } from "@/lib/catalog";
+import type { SiteConfigData } from "@/lib/constants";
 import SnowfallEffect from "@/components/landing/SnowfallEffect";
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
@@ -13,11 +14,13 @@ import PaymentAndFooter from "@/components/landing/PaymentAndFooter";
 interface LandingClientProps {
   basketCombos: CatalogCombo[];
   meatCombos: CatalogCombo[];
+  siteConfig?: SiteConfigData;
 }
 
 export default function LandingClient({
   basketCombos,
   meatCombos,
+  siteConfig,
 }: LandingClientProps) {
   const [snowEnabled, setSnowEnabled] = useState(true);
 
@@ -32,9 +35,9 @@ export default function LandingClient({
         <HeroSection />
         <CombosCatalog combos={basketCombos} />
         <MeatCombosSection combos={meatCombos} />
-        <CorporateSection />
+        <CorporateSection siteConfig={siteConfig} />
       </main>
-      <PaymentAndFooter />
+      <PaymentAndFooter siteConfig={siteConfig} />
     </div>
   );
 }

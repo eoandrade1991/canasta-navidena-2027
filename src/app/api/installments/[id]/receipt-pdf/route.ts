@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { getSiteConfig } from "@/lib/site-config";
+import { getPaymentsMapByInstallmentIds } from "@/lib/installment-payments";
 import { formatDateTimeEcuador } from "@/lib/contract";
 import { generateReceiptPdf } from "@/lib/pdf";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSessionUser();
@@ -14,6 +16,8 @@ export async function GET(
   }
 
   const { id } = await context.params;
+  const { searchParams } = new URL(request.url);
+  const paymentIdParam = (searchParams.get("paymentId") || "").trim();
 
   const installment = await prisma.installment.findUnique({
     where: { id },
@@ -39,9 +43,19 @@ export async function GET(
     return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
   }
 
-  if (installment.status !== "PAGADO") {
+  const [paymentsMap, siteConfig] = await Promise.all([
+    getPaymentsMapByInstallmentIds([installment.id]),
+    getSiteConfig(),
+  ]);
+  const activePayments = paymentsMap.get(installment.id) || [];
+  const selectedPayment =
+    paymentIdParam && paymentIdParam !== "legacy"
+      ? activePayments.find((p) => p.id === paymentIdParam)
+      : activePayments[activePayments.length - 1];
+
+  if (installment.status !== "PAGADO" && !selectedPayment) {
     return NextResponse.json(
-      { error: "Solo se pueden generar recibos de cuotas pagadas." },
+      { error: "Esta cuota aún no tiene pagos o abonos registrados." },
       { status: 400 }
     );
   }
@@ -50,8 +64,13 @@ export async function GET(
     (i) => i.status === "PAGADO"
   ).length;
 
+  const receiptCode =
+    selectedPayment?.receiptCode ||
+    installment.receiptCode ||
+    `REC-${installment.id.slice(0, 8).toUpperCase()}`;
+
   const pdfBytes = await generateReceiptPdf({
-    receiptCode: installment.receiptCode || `REC-${installment.id.slice(0, 8).toUpperCase()}`,
+    receiptCode,
     contractCode: installment.subscription.contractCode,
     clientName: installment.subscription.user.name,
     clientCedula: installment.subscription.user.cedula,
@@ -60,12 +79,25 @@ export async function GET(
     monthName: installment.monthName,
     monthNumber: installment.monthNumber,
     year: installment.subscription.year,
-    amount: Number(installment.amount).toFixed(2),
-    paymentMethod: installment.paymentMethod || "Transferencia Bancaria",
-    referenceNumber: installment.referenceNumber || "Confirmado",
-    paidAt: formatDateTimeEcuador(installment.paidAt || new Date()),
+    amount: (
+      selectedPayment ? selectedPayment.amount : Number(installment.amount)
+    ).toFixed(2),
+    paymentMethod:
+      selectedPayment?.paymentMethod ||
+      installment.paymentMethod ||
+      "Transferencia Bancaria",
+    referenceNumber:
+      selectedPayment?.referenceNumber ||
+      installment.referenceNumber ||
+      "Confirmado",
+    paidAt: formatDateTimeEcuador(
+      selectedPayment
+        ? new Date(selectedPayment.paidAt)
+        : installment.paidAt || new Date()
+    ),
     paidCount,
     totalMonths: installment.subscription.combo.totalMonths,
+    siteConfig,
   });
 
   return new NextResponse(Buffer.from(pdfBytes), {
@@ -73,7 +105,7 @@ export async function GET(
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="Recibo-${
-        installment.receiptCode || installment.monthName
+        receiptCode || installment.monthName
       }.pdf"`,
     },
   });

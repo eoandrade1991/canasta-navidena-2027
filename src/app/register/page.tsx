@@ -1,5 +1,6 @@
 import { getActiveCombos } from "@/lib/catalog";
 import { getSystemSettings } from "@/lib/subscriptions";
+import { getSiteConfig } from "@/lib/site-config";
 import RegisterForm from "@/components/auth/RegisterForm";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,10 @@ export default async function RegisterPage({
   searchParams: Promise<{ combo?: string; ref?: string }>;
 }) {
   const params = await searchParams;
-  const combos = await getActiveCombos();
+  const [combos, siteConfig] = await Promise.all([
+    getActiveCombos(),
+    getSiteConfig(),
+  ]);
 
   let dueDayOfMonth = 10;
   try {
@@ -26,6 +30,7 @@ export default async function RegisterPage({
       initialComboCode={params.combo}
       initialReferralCode={params.ref}
       dueDayOfMonth={dueDayOfMonth}
+      siteConfig={siteConfig}
     />
   );
 }

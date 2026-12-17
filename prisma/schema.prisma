@@ -200,3 +200,131 @@ model Referral {
   @@index([referrerUserId])
   @@map("referrals")
 }
+
+model SiteConfig {
+  id               Int      @id @default(1)
+  phone            String   @db.VarChar(30)
+  email            String   @db.VarChar(191)
+  responsibleName  String   @db.VarChar(150)
+  bankAccountsJson Json
+  updatedAt        DateTime @updatedAt
+
+  @@map("site_configs")
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  actorUserId    String?  @db.VarChar(191)
+  actorName      String   @db.VarChar(150)
+  actorEmail     String   @db.VarChar(191)
+  actorRole      String   @db.VarChar(30)
+  targetUserId   String?  @db.VarChar(191)
+  targetUserName String?  @db.VarChar(150)
+  action         String   @db.VarChar(80)
+  entityType     String   @db.VarChar(60)
+  entityId       String?  @db.VarChar(191)
+  summary        String   @db.Text
+  metadataJson   Json?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([targetUserId])
+  @@index([actorUserId])
+  @@map("audit_logs")
+}
+
+model InstallmentPayment {
+  id              String    @id @default(cuid())
+  installmentId   String    @db.VarChar(191)
+  amount          Decimal   @db.Decimal(10, 2)
+  paymentMethod   String    @db.VarChar(80)
+  referenceNumber String    @db.VarChar(100)
+  receiptCode     String    @unique @db.VarChar(60)
+  notes           String?   @db.VarChar(500)
+  paidAt          DateTime  @default(now())
+  recordedBy      String?   @db.VarChar(191)
+  voidedAt        DateTime?
+  voidReason      String?   @db.VarChar(300)
+  voidedBy        String?   @db.VarChar(191)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([installmentId, voidedAt])
+  @@map("installment_payments")
+}
+
+model CancellationRequest {
+  id             String    @id @default(cuid())
+  subscriptionId String    @db.VarChar(191)
+  userId         String    @db.VarChar(191)
+  reason         String?   @db.VarChar(500)
+  status         String    @default("PENDIENTE") @db.VarChar(30)
+  adminNotes     String?   @db.VarChar(500)
+  resolvedBy     String?   @db.VarChar(191)
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([subscriptionId, status])
+  @@index([status, createdAt])
+  @@map("cancellation_requests")
+}
+
+model CorporateOrder {
+  id                   String   @id @default(cuid())
+  quoteId              String?  @db.VarChar(191)
+  userId               String?  @db.VarChar(191)
+  orderCode            String   @unique @db.VarChar(60)
+  companyName          String   @db.VarChar(180)
+  ruc                  String?  @db.VarChar(30)
+  contactName          String   @db.VarChar(150)
+  email                String   @db.VarChar(191)
+  phone                String   @db.VarChar(30)
+  basketQuantity       Int
+  totalInstallments    Int      @default(11)
+  installmentAmount    Decimal  @db.Decimal(10, 2)
+  customizationTitle   String   @db.VarChar(180)
+  customizationDetails String   @db.Text
+  status               String   @default("ACTIVA") @db.VarChar(30)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@map("corporate_orders")
+}
+
+model CorporateInstallment {
+  id                String    @id @default(cuid())
+  orderId           String    @db.VarChar(191)
+  installmentNumber Int
+  label             String    @db.VarChar(60)
+  dueDate           DateTime
+  amount            Decimal   @db.Decimal(10, 2)
+  status            String    @default("PENDIENTE") @db.VarChar(30)
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([orderId, installmentNumber])
+  @@map("corporate_installments")
+}
+
+model CorporateInstallmentPayment {
+  id              String    @id @default(cuid())
+  installmentId   String    @db.VarChar(191)
+  amount          Decimal   @db.Decimal(10, 2)
+  paymentMethod   String    @db.VarChar(80)
+  referenceNumber String    @db.VarChar(100)
+  receiptCode     String    @unique @db.VarChar(60)
+  notes           String?   @db.VarChar(500)
+  paidAt          DateTime  @default(now())
+  recordedBy      String?   @db.VarChar(191)
+  voidedAt        DateTime?
+  voidReason      String?   @db.VarChar(300)
+  createdAt       DateTime  @default(now())
+
+  @@index([installmentId, voidedAt])
+  @@map("corporate_installment_payments")
+}

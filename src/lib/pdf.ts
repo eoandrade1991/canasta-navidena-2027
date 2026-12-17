@@ -3,6 +3,7 @@ import {
   ContractData,
   getStructuredContractSections,
 } from "@/lib/contract";
+import { DEFAULT_SITE_CONFIG, SiteConfigData } from "@/lib/constants";
 
 // Convert non-WinAnsi characters safely for pdf-lib StandardFonts
 function toWinAnsi(text: string): string {
@@ -253,7 +254,9 @@ export async function generateContractPdf(
     borderWidth: 0.8,
   });
 
-  page.drawText(toWinAnsi("Inez Espín Ayala"), {
+  const cfg = data.siteConfig || DEFAULT_SITE_CONFIG;
+
+  page.drawText(toWinAnsi(cfg.responsibleName), {
     x: leftX + 16,
     y: y - 24,
     size: 14,
@@ -273,7 +276,7 @@ export async function generateContractPdf(
     font: fontBold,
     color: red,
   });
-  page.drawText(toWinAnsi("Inez Espín Ayala"), {
+  page.drawText(toWinAnsi(cfg.responsibleName), {
     x: leftX + 14,
     y: y - 60,
     size: 9.5,
@@ -287,14 +290,14 @@ export async function generateContractPdf(
     font: fontRegular,
     color: ink,
   });
-  page.drawText(toWinAnsi("Tel: 0997829472"), {
+  page.drawText(toWinAnsi(`Tel: ${cfg.phone}`), {
     x: leftX + 14,
     y: y - 85,
     size: 8,
     font: fontRegular,
     color: muted,
   });
-  page.drawText(toWinAnsi("inegoindustrias91@gmail.com"), {
+  page.drawText(toWinAnsi(cfg.email), {
     x: leftX + 14,
     y: y - 96,
     size: 8,
@@ -400,6 +403,7 @@ export interface ReceiptPdfData {
   paidAt: string;
   paidCount: number;
   totalMonths: number;
+  siteConfig?: SiteConfigData;
 }
 
 export async function generateReceiptPdf(
@@ -512,6 +516,7 @@ export async function generateReceiptPdf(
   }
 
   // Footer
+  const receiptCfg = data.siteConfig || DEFAULT_SITE_CONFIG;
   page.drawLine({
     start: { x: marginX, y: 66 },
     end: { x: pageWidth - marginX, y: 66 },
@@ -520,7 +525,7 @@ export async function generateReceiptPdf(
   });
   page.drawText(
     toWinAnsi(
-      "INEGO INDUSTRIAS | Responsable: Inez Espin Ayala | WhatsApp: 0997829472 | inegoindustrias91@gmail.com"
+      `INEGO INDUSTRIAS | Responsable: ${receiptCfg.responsibleName} | WhatsApp: ${receiptCfg.phone} | ${receiptCfg.email}`
     ),
     {
       x: marginX,

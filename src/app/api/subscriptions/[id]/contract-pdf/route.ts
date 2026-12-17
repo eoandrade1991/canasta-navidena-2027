@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { getSystemSettings } from "@/lib/subscriptions";
+import { getSiteConfig } from "@/lib/site-config";
 import { formatDateTimeEcuador } from "@/lib/contract";
 import { generateContractPdf } from "@/lib/pdf";
 
@@ -32,7 +33,10 @@ export async function GET(
     return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
   }
 
-  const settings = await getSystemSettings();
+  const [settings, siteConfig] = await Promise.all([
+    getSystemSettings(),
+    getSiteConfig(),
+  ]);
   const monthlyPrice = Number(subscription.combo.monthlyPrice);
   const totalValue = monthlyPrice * subscription.combo.totalMonths;
 
@@ -48,6 +52,7 @@ export async function GET(
     valorMensual: monthlyPrice.toFixed(2),
     valorTotal: totalValue.toFixed(2),
     diaLimite: settings.dueDayOfMonth,
+    siteConfig,
   });
 
   return new NextResponse(Buffer.from(pdfBytes), {

@@ -1,3 +1,5 @@
+import { DEFAULT_SITE_CONFIG, SiteConfigData } from "@/lib/constants";
+
 export interface ContractData {
   codigoSuscripcion: string;
   fechaAceptacion: string;
@@ -10,6 +12,7 @@ export interface ContractData {
   valorMensual: string;
   valorTotal?: string;
   diaLimite: number | string;
+  siteConfig?: SiteConfigData;
 }
 
 export interface ContractSection {
@@ -104,12 +107,16 @@ export function getContractPlainText(data: ContractData): string {
 
 export function getStructuredContractSections(data: ContractData): ContractSection[] {
   const r = (text: string) => interpolateContract(text, data);
+  const cfg = data.siteConfig || DEFAULT_SITE_CONFIG;
+  const bankBullets = cfg.bankAccounts.map(
+    (b) => `${b.bank} (${b.accountType} — ${b.holder}): #${b.accountNumber}`
+  );
 
   return [
     {
       heading: "INTERVINIENTES",
       paragraphs: [
-        "De una parte, INEGO INDUSTRIAS, representada por Inez Espin Ayala, con correo electrónico oficial inegoindustrias91@gmail.com y teléfono de contacto 0997829472, en adelante denominado EL PROVEEDOR.",
+        `De una parte, INEGO INDUSTRIAS, representada por ${cfg.responsibleName}, con correo electrónico oficial ${cfg.email} y teléfono de contacto ${cfg.phone}, en adelante denominado EL PROVEEDOR.`,
         r(
           "De otra parte, {{NOMBRE_CLIENTE}}, portador(a) de la cédula de ciudadanía N.º {{CEDULA_CLIENTE}}, con domicilio en {{DIRECCION_CLIENTE}}, correo electrónico {{EMAIL_CLIENTE}} y teléfono {{TELEFONO_CLIENTE}}, en adelante denominado EL CLIENTE."
         ),
@@ -134,15 +141,13 @@ export function getStructuredContractSections(data: ContractData): ContractSecti
       ],
       bullets: [
         r("Valor de cada cuota mensual: USD ${{VALOR_MENSUAL}}"),
-        "Banco Bolivariano (Cuenta de Ahorros — Inez Espin Ayala): #1831022299",
-        "Banco Pichincha (Cuenta de Ahorros — Inez Espin Ayala): #5563449000",
-        "Banco Guayaquil (Cuenta de Ahorros — Inez Espin Ayala): #3670843",
+        ...bankBullets,
       ],
     },
     {
       heading: "VERIFICACIÓN DE COMPROBANTES",
       paragraphs: [
-        "Para que cada cuota sea registrada como PAGADA en el sistema, EL CLIENTE deberá remitir el comprobante legible vía WhatsApp (0997829472) o por los canales habilitados. Una vez verificado el ingreso en cuenta, EL PROVEEDOR actualizará el estado en la plataforma y el sistema emitirá automáticamente el recibo digital al correo registrado.",
+        `Para que cada cuota sea registrada como PAGADA en el sistema, EL CLIENTE deberá remitir el comprobante legible vía WhatsApp (${cfg.phone}) o por los canales habilitados. Una vez verificado el ingreso en cuenta, EL PROVEEDOR actualizará el estado en la plataforma y el sistema emitirá automáticamente el recibo digital al correo registrado.`,
       ],
     },
     {
@@ -192,6 +197,7 @@ export function getStructuredContractSections(data: ContractData): ContractSecti
 
 export function getContractHtml(data: ContractData): string {
   const sections = getStructuredContractSections(data);
+  const cfg = data.siteConfig || DEFAULT_SITE_CONFIG;
 
   const sectionsHtml = sections
     .map(
@@ -239,19 +245,19 @@ export function getContractHtml(data: ContractData): string {
           <tr>
             <td width="48%" valign="top" style="padding:12px;background:#FFFFFF;border:1px solid #E5DFD3;border-radius:10px;text-align:center;">
               <p style="margin:0 0 6px 0;font-family:Georgia,serif;font-style:italic;font-size:18px;color:#0F3D2E;">
-                Inez Espín Ayala
+                ${cfg.responsibleName}
               </p>
               <div style="border-top:1px solid #0F3D2E;margin:8px 14px 10px 14px;"></div>
               <p style="margin:0;font-family:Arial,sans-serif;font-size:11px;font-weight:700;color:#C82333;text-transform:uppercase;letter-spacing:0.8px;">
                 EL PROVEEDOR
               </p>
               <p style="margin:4px 0 2px 0;font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#0F3D2E;">
-                Inez Espín Ayala
+                ${cfg.responsibleName}
               </p>
               <p style="margin:0;font-family:Arial,sans-serif;font-size:11px;color:#52606D;line-height:1.5;">
                 Representante — INEGO INDUSTRIAS<br/>
-                Tel: 0997829472<br/>
-                inegoindustrias91@gmail.com
+                Tel: ${cfg.phone}<br/>
+                ${cfg.email}
               </p>
             </td>
             <td width="4%"></td>

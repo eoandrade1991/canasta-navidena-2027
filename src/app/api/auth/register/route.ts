@@ -18,6 +18,7 @@ import {
   registerReferral,
   validateReferralCode,
 } from "@/lib/referrals";
+import { logAuditEvent } from "@/lib/audit";
 
 const registerSchema = z.object({
   name: z.string().trim().min(3, "Ingresa tu nombre completo"),
@@ -185,6 +186,30 @@ export async function POST(request: Request) {
       clientName: user.name,
       clientEmail: user.email,
       verificationUrl,
+    });
+
+    await logAuditEvent({
+      actorUserId: user.id,
+      actorName: user.name,
+      actorEmail: user.email,
+      actorRole: user.role,
+      targetUserId: user.id,
+      targetUserName: user.name,
+      action: "USER_REGISTER",
+      entityType: "User",
+      entityId: user.id,
+      summary: `Se registró nuevo cliente${
+        createdSubscription
+          ? ` con ${createdSubscription.combo.name} (${createdSubscription.contractCode})`
+          : ""
+      }${validatedReferral ? ` usando código referido ${validatedReferral.code}` : ""}.`,
+      metadata: {
+        email: user.email,
+        cedula: user.cedula,
+        subscriptionId: createdSubscription?.id || null,
+        contractCode: createdSubscription?.contractCode || null,
+        referralCodeUsed: validatedReferral?.code || null,
+      },
     });
 
     return NextResponse.json(

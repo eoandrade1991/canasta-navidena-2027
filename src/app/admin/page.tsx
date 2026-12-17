@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
+import { getSiteConfig } from "@/lib/site-config";
 import AdminDashboardClient from "@/components/admin/AdminDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +14,12 @@ export default async function AdminPage() {
     redirect("/dashboard");
   }
 
-  return <AdminDashboardClient adminName={session.name} />;
+  const siteConfig = await getSiteConfig();
+
+  return (
+    <AdminDashboardClient
+      adminName={session.name}
+      initialSiteConfig={siteConfig}
+    />
+  );
 }

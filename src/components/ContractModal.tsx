@@ -7,6 +7,7 @@ import {
   ContractData,
   getStructuredContractSections,
 } from "@/lib/contract";
+import { DEFAULT_SITE_CONFIG } from "@/lib/constants";
 
 interface ContractModalProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ export default function ContractModal({
   }, [isOpen]);
 
   const sections = getStructuredContractSections(contractData);
+  const cfg = contractData.siteConfig || DEFAULT_SITE_CONFIG;
 
   return (
     <AnimatePresence>
@@ -148,7 +150,7 @@ export default function ContractModal({
                   <div className="rounded-xl bg-white border border-[#0F3D2E]/15 p-4 text-center flex flex-col justify-between">
                     <div className="pt-2 pb-2">
                       <p className="font-serif italic text-xl text-[#0F3D2E]">
-                        Inez Espín Ayala
+                        {cfg.responsibleName}
                       </p>
                     </div>
                     <div className="border-t border-[#0F3D2E]/40 pt-2.5 space-y-0.5">
@@ -156,13 +158,13 @@ export default function ContractModal({
                         EL PROVEEDOR
                       </p>
                       <p className="text-sm font-bold text-[#0F3D2E]">
-                        Inez Espín Ayala
+                        {cfg.responsibleName}
                       </p>
                       <p className="text-xs text-[#52606D]">
                         Representante — INEGO INDUSTRIAS
                       </p>
                       <p className="text-[11px] text-[#52606D] break-words">
-                        Tel: 0997829472 • inegoindustrias91@gmail.com
+                        Tel: {cfg.phone} • {cfg.email}
                       </p>
                     </div>
                   </div>

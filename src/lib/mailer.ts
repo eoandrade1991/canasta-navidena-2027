@@ -1,5 +1,11 @@
 import nodemailer from "nodemailer";
-import { BANK_ACCOUNTS, COMPANY_INFO, buildWhatsappUrl } from "@/lib/constants";
+import {
+  COMPANY_INFO,
+  DEFAULT_SITE_CONFIG,
+  SiteConfigData,
+  buildWhatsappUrl,
+} from "@/lib/constants";
+import { getSiteConfig } from "@/lib/site-config";
 import { ContractData, getContractHtml } from "@/lib/contract";
 import {
   generateContractPdf,
@@ -203,11 +209,14 @@ export async function verifyAndSendTestEmail(
   }
 }
 
-function bankAccountsBlockHtml(): string {
-  const rows = BANK_ACCOUNTS.map(
-    (b) =>
-      `<li style="margin-bottom:6px;"><strong>${b.bank}</strong> (${b.accountType}): <strong>#${b.accountNumber}</strong> — Titular: ${b.holder}</li>`
-  ).join("");
+function bankAccountsBlockHtml(siteConfig?: SiteConfigData): string {
+  const cfg = siteConfig || DEFAULT_SITE_CONFIG;
+  const rows = cfg.bankAccounts
+    .map(
+      (b) =>
+        `<li style="margin-bottom:6px;"><strong>${b.bank}</strong> (${b.accountType}): <strong>#${b.accountNumber}</strong> — Titular: ${b.holder}</li>`
+    )
+    .join("");
 
   return `
     <div style="background:#FFFFFF;border:1px solid #D4AF37;border-radius:10px;padding:16px;margin:18px 0;">
@@ -218,13 +227,19 @@ function bankAccountsBlockHtml(): string {
         ${rows}
       </ul>
       <p style="margin:10px 0 0 0;font-size:12px;color:#52606D;">
-        Envía tu comprobante legible al WhatsApp <strong>${COMPANY_INFO.phone}</strong> o responde a <strong>${COMPANY_INFO.email}</strong>.
+        Envía tu comprobante legible al WhatsApp <strong>${cfg.phone}</strong> o responde a <strong>${cfg.email}</strong>.
       </p>
     </div>
   `;
 }
 
-function wrapFestiveEmail(title: string, subtitle: string, bodyHtml: string): string {
+function wrapFestiveEmail(
+  title: string,
+  subtitle: string,
+  bodyHtml: string,
+  siteConfig?: SiteConfigData
+): string {
+  const cfg = siteConfig || DEFAULT_SITE_CONFIG;
   return `
     <!DOCTYPE html>
     <html lang="es">
@@ -246,8 +261,8 @@ function wrapFestiveEmail(title: string, subtitle: string, bodyHtml: string): st
         </div>
 
         <div style="background:#09261C;padding:16px 24px;text-align:center;color:#FAF8F5;font-size:11px;line-height:1.6;">
-          <strong>${COMPANY_INFO.brandName}</strong> • Responsable: ${COMPANY_INFO.responsibleName}<br/>
-          WhatsApp: ${COMPANY_INFO.phone} • Correo: ${COMPANY_INFO.email}
+          <strong>${COMPANY_INFO.brandName}</strong> • Responsable: ${cfg.responsibleName}<br/>
+          WhatsApp: ${cfg.phone} • Correo: ${cfg.email}
         </div>
       </div>
     </body>
@@ -256,8 +271,10 @@ function wrapFestiveEmail(title: string, subtitle: string, bodyHtml: string): st
 }
 
 export async function sendWelcomeContractEmail(data: ContractData) {
-  const contractHtml = getContractHtml(data);
-  const pdfBytes = await generateContractPdf(data);
+  const siteConfig = data.siteConfig || (await getSiteConfig());
+  const enriched = { ...data, siteConfig };
+  const contractHtml = getContractHtml(enriched);
+  const pdfBytes = await generateContractPdf(enriched);
 
   const body = `
     <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
@@ -268,7 +285,7 @@ export async function sendWelcomeContractEmail(data: ContractData) {
       ha sido registrada exitosamente en nuestro plan de ahorro de <strong>11 mensualidades (Enero a Noviembre 2027)</strong>
       de <strong>USD $${data.valorMensual} por mes</strong>.
     </p>
-    ${bankAccountsBlockHtml()}
+    ${bankAccountsBlockHtml(siteConfig)}
     <p style="font-size:13px;color:#0F3D2E;font-weight:700;margin:18px 0 10px 0;">
       Copia de tu Contrato Digital Aceptado (también adjunto en PDF):
     </p>
@@ -281,7 +298,8 @@ export async function sendWelcomeContractEmail(data: ContractData) {
     html: wrapFestiveEmail(
       "¡Tu Canasta Navideña 2027 está reservada!",
       `Plan ${data.nombreCombo} • Código ${data.codigoSuscripcion}`,
-      body
+      body,
+      siteConfig
     ),
     attachments: [
       {
@@ -294,7 +312,8 @@ export async function sendWelcomeContractEmail(data: ContractData) {
 }
 
 export async function sendPaymentReceiptEmail(data: ReceiptPdfData) {
-  const pdfBytes = await generateReceiptPdf(data);
+  const siteConfig = data.siteConfig || (await getSiteConfig());
+  const pdfBytes = await generateReceiptPdf({ ...data, siteConfig });
 
   const body = `
     <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
@@ -325,7 +344,8 @@ export async function sendPaymentReceiptEmail(data: ReceiptPdfData) {
     html: wrapFestiveEmail(
       "¡Pago Confirmado con Éxito!",
       `Recibo Oficial ${data.receiptCode}`,
-      body
+      body,
+      siteConfig
     ),
     attachments: [
       {
@@ -347,8 +367,10 @@ export async function sendOverdueAlertEmail(params: {
   amount: string;
   dueDay: number;
 }) {
+  const siteConfig = await getSiteConfig();
   const whatsappUrl = buildWhatsappUrl(
-    `Hola INEGO INDUSTRIAS, soy ${params.clientName}. Envío comprobante para ponerme al día con la cuota de ${params.monthName} ${params.year} de mi ${params.comboName} (${params.contractCode}).`
+    `Hola INEGO INDUSTRIAS, soy ${params.clientName}. Envío comprobante para ponerme al día con la cuota de ${params.monthName} ${params.year} de mi ${params.comboName} (${params.contractCode}).`,
+    siteConfig.whatsappUrl
   );
 
   const body = `
@@ -364,7 +386,7 @@ export async function sendOverdueAlertEmail(params: {
     <p style="font-size:13px;color:#52606D;margin:0 0 14px 0;">
       Recuerda que nuestro plan <strong>no cobra intereses por mora</strong> y puedes ponerte al día fácilmente realizando tu transferencia:
     </p>
-    ${bankAccountsBlockHtml()}
+    ${bankAccountsBlockHtml(siteConfig)}
     <div style="text-align:center;margin:20px 0 8px 0;">
       <a href="${whatsappUrl}" style="display:inline-block;background:#25D366;color:#082414;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px;font-size:13px;">
         Reportar Comprobante por WhatsApp
@@ -378,7 +400,8 @@ export async function sendOverdueAlertEmail(params: {
     html: wrapFestiveEmail(
       "Recordatorio de Mensualidad Pendiente",
       `${params.comboName} • ${params.monthName} ${params.year}`,
-      body
+      body,
+      siteConfig
     ),
   });
 }
@@ -391,7 +414,8 @@ export async function sendCorporateQuoteAdminEmail(params: {
   quantity: number;
   notes?: string | null;
 }) {
-  const adminEmail = process.env.ADMIN_EMAIL || COMPANY_INFO.email;
+  const siteConfig = await getSiteConfig();
+  const adminEmail = process.env.ADMIN_EMAIL || siteConfig.email;
 
   const body = `
     <p style="font-size:14px;line-height:1.6;margin:0 0 14px 0;">
@@ -413,7 +437,8 @@ export async function sendCorporateQuoteAdminEmail(params: {
     html: wrapFestiveEmail(
       "Nueva Solicitud Corporativa",
       `${params.companyName} • ${params.quantity} canastas`,
-      body
+      body,
+      siteConfig
     ),
   });
 }
@@ -531,7 +556,312 @@ export async function sendPasswordResetEmail(params: {
     html: wrapFestiveEmail(
       "Restablecimiento de Contraseña",
       `Solicitud de Seguridad • ${COMPANY_INFO.campaignName}`,
-      body
+      body,
+      await getSiteConfig()
+    ),
+  });
+}
+
+export async function sendPartialPaymentEmail(
+  data: ReceiptPdfData & {
+    totalQuotaAmount: string;
+    totalPaidAmount: string;
+    remainingAmount: string;
+  }
+) {
+  const siteConfig = data.siteConfig || (await getSiteConfig());
+  const pdfBytes = await generateReceiptPdf({ ...data, siteConfig });
+
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Hola <strong>${data.clientName}</strong>,
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Hemos registrado un <strong>abono parcial</strong> a tu cuota de <strong>${data.monthName} ${data.year}</strong>. Adjuntamos el comprobante PDF de este abono.
+    </p>
+    <div style="background:#FFFFFF;border:1px solid #D4AF37;border-radius:10px;padding:16px;font-size:13px;line-height:1.8;">
+      <div><strong>N.° de Comprobante / Recibo:</strong> ${data.receiptCode}</div>
+      <div><strong>Código de Contrato:</strong> ${data.contractCode}</div>
+      <div><strong>Combo:</strong> ${data.comboName}</div>
+      <div><strong>Cuota:</strong> ${data.monthName} ${data.year} (Valor cuota: USD $${data.totalQuotaAmount})</div>
+      <div><strong>Abono Registrado Hoy:</strong> <span style="color:#0F7B43;font-weight:700;">USD $${data.amount}</span></div>
+      <div><strong>Total Abonado en esta Cuota:</strong> USD $${data.totalPaidAmount}</div>
+      <div><strong>Saldo Pendiente de la Cuota:</strong> <span style="color:#C82333;font-weight:700;">USD $${data.remainingAmount}</span></div>
+      <div><strong>Método de Pago:</strong> ${data.paymentMethod}</div>
+      <div><strong>Referencia:</strong> ${data.referenceNumber}</div>
+    </div>
+  `;
+
+  return sendMailSafe({
+    to: data.clientEmail,
+    subject: `💵 Abono registrado en ${data.monthName} ${data.year} — ${data.receiptCode}`,
+    html: wrapFestiveEmail(
+      "Abono Parcial Registrado",
+      `Cuota ${data.monthName} ${data.year} • Saldo pendiente USD $${data.remainingAmount}`,
+      body,
+      siteConfig
+    ),
+    attachments: [
+      {
+        filename: `Recibo-${data.receiptCode}.pdf`,
+        content: Buffer.from(pdfBytes),
+        contentType: "application/pdf",
+      },
+    ],
+  });
+}
+
+export async function sendPaymentModifiedEmail(params: {
+  clientName: string;
+  clientEmail: string;
+  contractCode: string;
+  comboName: string;
+  monthName: string;
+  year: number;
+  receiptCode: string;
+  amount: string;
+  paymentMethod: string;
+  referenceNumber: string;
+  remainingAmount: string;
+  quotaStatus: string;
+}) {
+  const siteConfig = await getSiteConfig();
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Hola <strong>${params.clientName}</strong>,
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Te informamos que la administración actualizó los datos de un pago/abono de tu cuota de <strong>${params.monthName} ${params.year}</strong>.
+    </p>
+    <div style="background:#FFFFFF;border:1px solid #0F3D2E;border-radius:10px;padding:16px;font-size:13px;line-height:1.8;">
+      <div><strong>Contrato:</strong> ${params.contractCode} (${params.comboName})</div>
+      <div><strong>Recibo:</strong> ${params.receiptCode}</div>
+      <div><strong>Monto Actualizado:</strong> USD $${params.amount}</div>
+      <div><strong>Método:</strong> ${params.paymentMethod}</div>
+      <div><strong>Comprobante:</strong> ${params.referenceNumber}</div>
+      <div><strong>Estado de la Cuota:</strong> ${params.quotaStatus}</div>
+      <div><strong>Saldo Pendiente en Cuota:</strong> USD $${params.remainingAmount}</div>
+    </div>
+  `;
+
+  return sendMailSafe({
+    to: params.clientEmail,
+    subject: `✏️ Pago actualizado (${params.monthName} ${params.year}) — ${params.contractCode}`,
+    html: wrapFestiveEmail(
+      "Actualización de Pago Registrado",
+      `${params.comboName} • ${params.monthName} ${params.year}`,
+      body,
+      siteConfig
+    ),
+  });
+}
+
+export async function sendPaymentUndoneEmail(params: {
+  clientName: string;
+  clientEmail: string;
+  contractCode: string;
+  comboName: string;
+  monthName: string;
+  year: number;
+  voidedAmount: string;
+  voidReason: string;
+  remainingAmount: string;
+  quotaStatus: string;
+}) {
+  const siteConfig = await getSiteConfig();
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Hola <strong>${params.clientName}</strong>,
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Te notificamos que un registro de pago en tu cuota de <strong>${params.monthName} ${params.year}</strong> fue anulado/revertido por la administración.
+    </p>
+    <div style="background:#FFFFFF;border:1px solid #C82333;border-radius:10px;padding:16px;font-size:13px;line-height:1.8;">
+      <div><strong>Contrato:</strong> ${params.contractCode} (${params.comboName})</div>
+      <div><strong>Monto Revertido:</strong> USD $${params.voidedAmount}</div>
+      <div><strong>Motivo:</strong> ${params.voidReason}</div>
+      <div><strong>Estado Actual de la Cuota:</strong> ${params.quotaStatus}</div>
+      <div><strong>Saldo Pendiente Actual:</strong> USD $${params.remainingAmount}</div>
+    </div>
+    <p style="font-size:12px;color:#52606D;margin:14px 0 0 0;">
+      Si tienes alguna duda, contáctanos por WhatsApp al <strong>${siteConfig.phone}</strong>.
+    </p>
+  `;
+
+  return sendMailSafe({
+    to: params.clientEmail,
+    subject: `↩️ Pago revertido (${params.monthName} ${params.year}) — ${params.contractCode}`,
+    html: wrapFestiveEmail(
+      "Reversión de Pago",
+      `${params.comboName} • ${params.monthName} ${params.year}`,
+      body,
+      siteConfig
+    ),
+  });
+}
+
+export async function sendCancellationRequestEmails(params: {
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  contractCode: string;
+  comboName: string;
+  reason?: string | null;
+}) {
+  const siteConfig = await getSiteConfig();
+  const adminEmail = process.env.ADMIN_EMAIL || siteConfig.email;
+
+  const clientBody = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Hola <strong>${params.clientName}</strong>,
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Hemos recibido tu solicitud para cancelar el pedido <strong>${params.comboName}</strong> (Contrato <strong>${params.contractCode}</strong>).
+      Tu solicitud está <strong>pendiente de aprobación por administración</strong> y todo tu historial de cuotas y recibos permanece guardado.
+    </p>
+    <div style="background:#FFFFFF;border:1px solid #D4AF37;border-radius:10px;padding:14px;font-size:13px;line-height:1.7;">
+      <div><strong>Contrato:</strong> ${params.contractCode}</div>
+      <div><strong>Canasta:</strong> ${params.comboName}</div>
+      <div><strong>Motivo ingresado:</strong> ${params.reason || "No especificado"}</div>
+    </div>
+  `;
+
+  const adminBody = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      El cliente <strong>${params.clientName}</strong> solicitó cancelar una canasta desde el Portal del Cliente:
+    </p>
+    <div style="background:#FFFFFF;border:1px solid #C82333;border-radius:10px;padding:14px;font-size:13px;line-height:1.7;">
+      <div><strong>Cliente:</strong> ${params.clientName} (${params.clientEmail} • ${params.clientPhone})</div>
+      <div><strong>Contrato:</strong> ${params.contractCode}</div>
+      <div><strong>Combo:</strong> ${params.comboName}</div>
+      <div><strong>Motivo:</strong> ${params.reason || "No especificado"}</div>
+    </div>
+    <p style="font-size:12px;color:#52606D;margin:14px 0 0 0;">
+      Ingresa al Panel Admin (/admin) en "Clientes y Pagos" para aprobar o rechazar la solicitud.
+    </p>
+  `;
+
+  await Promise.all([
+    sendMailSafe({
+      to: params.clientEmail,
+      subject: `📩 Solicitud de cancelación recibida — ${params.contractCode}`,
+      html: wrapFestiveEmail(
+        "Solicitud de Cancelación Recibida",
+        `Contrato ${params.contractCode} • Pendiente de revisión`,
+        clientBody,
+        siteConfig
+      ),
+    }),
+    sendMailSafe({
+      to: adminEmail,
+      subject: `🚨 Solicitud de cancelación (${params.contractCode}) — ${params.clientName}`,
+      html: wrapFestiveEmail(
+        "Nueva Solicitud de Cancelación",
+        `${params.clientName} • ${params.contractCode}`,
+        adminBody,
+        siteConfig
+      ),
+    }),
+  ]);
+}
+
+export async function sendCancellationResolutionEmails(params: {
+  clientName: string;
+  clientEmail: string;
+  contractCode: string;
+  comboName: string;
+  approved: boolean;
+  adminNotes?: string | null;
+}) {
+  const siteConfig = await getSiteConfig();
+  const adminEmail = process.env.ADMIN_EMAIL || siteConfig.email;
+
+  const clientBody = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Hola <strong>${params.clientName}</strong>,
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Tu solicitud de cancelación para <strong>${params.comboName}</strong> (Contrato <strong>${params.contractCode}</strong>) ha sido
+      <strong style="color:${params.approved ? "#C82333" : "#0F7B43"};">${
+    params.approved ? "APROBADA (Pedido Cancelado)" : "RECHAZADA (Pedido Sigue Activo)"
+  }</strong>.
+      Tu historial de cuotas y recibos anteriores permanece guardado en tu cuenta.
+    </p>
+    ${
+      params.adminNotes
+        ? `<div style="background:#FFFFFF;border:1px solid #D4AF37;border-radius:10px;padding:14px;font-size:13px;"><strong>Observación de administración:</strong> ${params.adminNotes}</div>`
+        : ""
+    }
+  `;
+
+  const sends = [
+    sendMailSafe({
+      to: params.clientEmail,
+      subject: `${params.approved ? "❌ Pedido Cancelado" : "✅ Solicitud Revisada"} — ${params.contractCode}`,
+      html: wrapFestiveEmail(
+        params.approved ? "Cancelación Aprobada" : "Solicitud de Cancelación Rechazada",
+        `${params.comboName} • ${params.contractCode}`,
+        clientBody,
+        siteConfig
+      ),
+    }),
+  ];
+
+  if (params.approved) {
+    sends.push(
+      sendMailSafe({
+        to: adminEmail,
+        subject: `📋 Respaldo: Cancelación Aprobada (${params.contractCode}) — ${params.clientName}`,
+        html: wrapFestiveEmail(
+          "Respaldo de Cancelación Aprobada",
+          `${params.clientName} • ${params.contractCode}`,
+          clientBody,
+          siteConfig
+        ),
+      })
+    );
+  }
+
+  await Promise.all(sends);
+}
+
+export async function sendCorporatePaymentEmail(params: {
+  companyName: string;
+  contactName: string;
+  email: string;
+  orderCode: string;
+  installmentLabel: string;
+  actionLabel: string;
+  amount: string;
+  remainingAmount: string;
+  statusLabel: string;
+  notes?: string | null;
+}) {
+  const siteConfig = await getSiteConfig();
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Estimado(a) <strong>${params.contactName}</strong> (${params.companyName}),
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Se ha registrado una actualización en la cuota empresarial <strong>${params.installmentLabel}</strong> de su pedido <strong>${params.orderCode}</strong>:
+    </p>
+    <div style="background:#FFFFFF;border:1px solid #0F3D2E;border-radius:10px;padding:16px;font-size:13px;line-height:1.8;">
+      <div><strong>Movimiento:</strong> ${params.actionLabel}</div>
+      <div><strong>Monto:</strong> USD $${params.amount}</div>
+      <div><strong>Estado de la Cuota:</strong> ${params.statusLabel}</div>
+      <div><strong>Saldo Pendiente en esta Cuota:</strong> USD $${params.remainingAmount}</div>
+      ${params.notes ? `<div><strong>Detalle:</strong> ${params.notes}</div>` : ""}
+    </div>
+  `;
+
+  return sendMailSafe({
+    to: params.email,
+    subject: `🏢 ${params.actionLabel} (${params.installmentLabel}) — ${params.orderCode}`,
+    html: wrapFestiveEmail(
+      `Pedido Empresarial • ${params.actionLabel}`,
+      `${params.companyName} (${params.orderCode})`,
+      body,
+      siteConfig
     ),
   });
 }

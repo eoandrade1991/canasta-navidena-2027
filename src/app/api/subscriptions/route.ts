@@ -3,6 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { isUserDisabled } from "@/lib/disabled-users";
+import { logAuditEvent } from "@/lib/audit";
+import {
+  computeInstallmentPaymentSummary,
+  getPaymentsMapByInstallmentIds,
+} from "@/lib/installment-payments";
+import { getPendingCancellationMapBySubscriptionIds } from "@/lib/cancellations";
 import { createSubscriptionWithInstallments } from "@/lib/subscriptions";
 import { formatDateTimeEcuador } from "@/lib/contract";
 import { sendWelcomeContractEmail } from "@/lib/mailer";
@@ -38,6 +44,15 @@ export async function GET() {
       },
     });
 
+    const subIds = subscriptions.map((s) => s.id);
+    const instIds = subscriptions.flatMap((s) =>
+      s.installments.map((i) => i.id)
+    );
+    const [paymentsMap, pendingCancelMap] = await Promise.all([
+      getPaymentsMapByInstallmentIds(instIds),
+      getPendingCancellationMapBySubscriptionIds(subIds),
+    ]);
+
     const formatted = subscriptions.map((sub) => ({
       id: sub.id,
       contractCode: sub.contractCode,
@@ -45,6 +60,7 @@ export async function GET() {
       status: sub.status,
       contractAcceptedAt: sub.contractAcceptedAt,
       createdAt: sub.createdAt,
+      pendingCancellation: pendingCancelMap.get(sub.id) || null,
       combo: {
         id: sub.combo.id,
         code: sub.combo.code,
@@ -57,18 +73,27 @@ export async function GET() {
           ? (sub.combo.itemsJson as string[])
           : [],
       },
-      installments: sub.installments.map((inst) => ({
-        id: inst.id,
-        monthNumber: inst.monthNumber,
-        monthName: inst.monthName,
-        dueDate: inst.dueDate,
-        amount: Number(inst.amount),
-        status: inst.status,
-        paidAt: inst.paidAt,
-        paymentMethod: inst.paymentMethod,
-        referenceNumber: inst.referenceNumber,
-        receiptCode: inst.receiptCode,
-      })),
+      installments: sub.installments.map((inst) => {
+        const paySummary = computeInstallmentPaymentSummary(
+          inst,
+          paymentsMap.get(inst.id) || []
+        );
+        return {
+          id: inst.id,
+          monthNumber: inst.monthNumber,
+          monthName: inst.monthName,
+          dueDate: inst.dueDate,
+          amount: Number(inst.amount),
+          paidAmount: paySummary.paidAmount,
+          remainingAmount: paySummary.remainingAmount,
+          payments: paySummary.payments,
+          status: inst.status,
+          paidAt: inst.paidAt,
+          paymentMethod: inst.paymentMethod,
+          referenceNumber: inst.referenceNumber,
+          receiptCode: inst.receiptCode,
+        };
+      }),
     }));
 
     return NextResponse.json({ subscriptions: formatted });
@@ -122,6 +147,24 @@ export async function POST(request: Request) {
       valorMensual: monthlyPrice.toFixed(2),
       valorTotal: (monthlyPrice * subscription.combo.totalMonths).toFixed(2),
       diaLimite: dueDay,
+    });
+
+    await logAuditEvent({
+      actorUserId: session.userId,
+      actorName: session.name,
+      actorEmail: session.email,
+      actorRole: session.role,
+      targetUserId: session.userId,
+      targetUserName: subscription.user.name,
+      action: "SUBSCRIPTION_CREATE",
+      entityType: "Subscription",
+      entityId: subscription.id,
+      summary: `Contrató nueva canasta ${subscription.combo.name} (${subscription.contractCode}).`,
+      metadata: {
+        comboCode: subscription.combo.code,
+        contractCode: subscription.contractCode,
+        monthlyPrice,
+      },
     });
 
     return NextResponse.json(

@@ -4,6 +4,7 @@ import {
   ReferralActionError,
   setReferralRewardDelivery,
 } from "@/lib/referrals";
+import { logAuditEvent } from "@/lib/audit";
 
 export async function POST(
   request: Request,
@@ -30,6 +31,20 @@ export async function POST(
       referralId: id,
       delivered,
       adminUserId: session.userId,
+    });
+
+    await logAuditEvent({
+      actorUserId: session.userId,
+      actorName: session.name,
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "REFERRAL_DELIVER",
+      entityType: "Referral",
+      entityId: id,
+      summary: delivered
+        ? `Confirmó entrega de premio (1 pollo) para referido ${id}.`
+        : `Revirtió entrega de premio para referido ${id}.`,
+      metadata: { delivered },
     });
 
     return NextResponse.json({

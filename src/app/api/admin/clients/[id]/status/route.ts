@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { disableUserAccount, enableUserAccount } from "@/lib/disabled-users";
+import { logAuditEvent } from "@/lib/audit";
 
 export async function POST(
   request: Request,
@@ -50,6 +51,19 @@ export async function POST(
         reason,
         disabledBy: session.userId,
       });
+      await logAuditEvent({
+        actorUserId: session.userId,
+        actorName: session.name,
+        actorEmail: session.email,
+        actorRole: session.role,
+        targetUserId: id,
+        targetUserName: user.name,
+        action: "CLIENT_DISABLE",
+        entityType: "User",
+        entityId: id,
+        summary: `Inhabilitó a ${user.name}. Motivo: ${info.reason || "No especificado"}.`,
+        metadata: { reason: info.reason },
+      });
       return NextResponse.json({
         ok: true,
         status: "disabled",
@@ -59,6 +73,18 @@ export async function POST(
     }
 
     await enableUserAccount(id);
+    await logAuditEvent({
+      actorUserId: session.userId,
+      actorName: session.name,
+      actorEmail: session.email,
+      actorRole: session.role,
+      targetUserId: id,
+      targetUserName: user.name,
+      action: "CLIENT_ENABLE",
+      entityType: "User",
+      entityId: id,
+      summary: `Reactivó la cuenta de ${user.name}.`,
+    });
     return NextResponse.json({
       ok: true,
       status: "active",
