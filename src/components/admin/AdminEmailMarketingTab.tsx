@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AdminRecipeBroadcastPanel from "@/components/admin/AdminRecipeBroadcastPanel";
 import {
   Building2,
   CheckCircle2,
+  ChefHat,
   Eye,
   History,
   Loader2,
@@ -118,7 +120,9 @@ export default function AdminEmailMarketingTab({
   showToast,
   onContactsUpdated,
 }: AdminEmailMarketingTabProps) {
-  const [subTab, setSubTab] = useState<"studio" | "contacts" | "history">(
+  const [subTab, setSubTab] = useState<
+    "studio" | "recipes" | "contacts" | "history"
+  >(
     "studio"
   );
 
@@ -520,8 +524,13 @@ export default function AdminEmailMarketingTab({
             [
               {
                 id: "studio",
-                label: "Diseñador y Simulador",
+                label: "Tipo 1: Promoción de Canastas",
                 icon: Eye,
+              },
+              {
+                id: "recipes",
+                label: "Tipo 2: Recetas para Clientes",
+                icon: ChefHat,
               },
               {
                 id: "contacts",
@@ -569,6 +578,13 @@ export default function AdminEmailMarketingTab({
           </span>
         </div>
       </div>
+
+      {subTab === "recipes" && (
+        <AdminRecipeBroadcastPanel
+          adminEmail={adminEmail || siteConfig.email}
+          showToast={showToast}
+        />
+      )}
 
       {/* SUBTAB 1: DESIGN STUDIO + LIVE SIMULATOR */}
       {subTab === "studio" && (

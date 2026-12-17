@@ -445,6 +445,20 @@ export async function sendCorporateQuoteAdminEmail(params: {
   });
 }
 
+export function renderRecipeBroadcastHtml(params: {
+  title: string;
+  contentHtml: string;
+  recipientName: string;
+  siteConfig?: SiteConfigData;
+}): string {
+  return wrapFestiveEmail(
+    params.title,
+    `Especial para ${params.recipientName} • Campaña Canasta Navideña 2027`,
+    `<div style="font-size:14px;line-height:1.7;color:#1A2421;">${params.contentHtml}</div>`,
+    params.siteConfig
+  );
+}
+
 export async function sendRecipeBroadcastEmails(params: {
   title: string;
   contentHtml: string;
@@ -453,13 +467,15 @@ export async function sendRecipeBroadcastEmails(params: {
   let sentCount = 0;
   let failedCount = 0;
   let skippedCount = 0;
+  const siteConfig = await getSiteConfig();
 
   for (const recipient of params.recipients) {
-    const html = wrapFestiveEmail(
-      params.title,
-      `Especial para ${recipient.name} • Campaña Canasta Navideña 2027`,
-      `<div style="font-size:14px;line-height:1.7;color:#1A2421;">${params.contentHtml}</div>`
-    );
+    const html = renderRecipeBroadcastHtml({
+      title: params.title,
+      contentHtml: params.contentHtml,
+      recipientName: recipient.name,
+      siteConfig,
+    });
 
     const res = await sendMailSafe({
       to: recipient.email,
