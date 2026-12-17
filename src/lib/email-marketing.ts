@@ -539,7 +539,7 @@ export async function generateAiMarketingSuggestion(params: {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 15000 } });
     const audienceDesc =
       params.audience === "EMPRESA"
         ? "Empresas (Gerencia, RRHH, Compras) interesadas en pedidos corporativos de 10+ canastas personalizables en cuotas."
@@ -560,82 +560,114 @@ REGLAS OBLIGATORIAS:
 5. Para ctaPath usa "/#empresas" si es para empresas, "/#combos" si es catálogo general, o "/register".
 6. Devuelve JSON válido que cumpla exactamente el esquema.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        temperature: 0.8,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            theme: {
-              type: Type.STRING,
-              enum: ["festive-pine", "ivory-gold", "ruby-minimal"],
-            },
-            eyebrow: { type: Type.STRING },
-            subject: { type: Type.STRING },
-            preheader: { type: Type.STRING },
-            headline: { type: Type.STRING },
-            subheadline: { type: Type.STRING },
-            greetingLine: { type: Type.STRING },
-            bodyParagraph: { type: Type.STRING },
-            highlights: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  icon: { type: Type.STRING },
-                  title: { type: Type.STRING },
-                  subtitle: { type: Type.STRING },
-                },
-                required: ["icon", "title", "subtitle"],
-              },
-            },
-            featuredCombos: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  name: { type: Type.STRING },
-                  protein: { type: Type.STRING },
-                  monthlyLabel: { type: Type.STRING },
-                  badge: { type: Type.STRING },
-                },
-                required: ["name", "protein", "monthlyLabel"],
-              },
-            },
-            ctaText: { type: Type.STRING },
-            ctaPath: { type: Type.STRING },
-            closingNote: { type: Type.STRING },
-          },
-          required: [
-            "theme",
-            "eyebrow",
-            "subject",
-            "preheader",
-            "headline",
-            "subheadline",
-            "greetingLine",
-            "bodyParagraph",
-            "highlights",
-            "featuredCombos",
-            "ctaText",
-            "ctaPath",
-            "closingNote",
-          ],
-        },
-      },
-    });
+    const preferredModel = process.env.GEMINI_MODEL?.trim();
+    const candidateModels = [
+      ...(preferredModel ? [preferredModel] : []),
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "gemini-4-hydrogen",
+    ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
-    const raw = response.text?.trim();
-    if (!raw) throw new Error("Respuesta vacía de Gemini");
-    const parsed = aiDraftSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) throw new Error("Formato JSON inválido de Gemini");
+    let validatedDraft: z.infer<typeof aiDraftSchema> | null = null;
+    let lastError: unknown = null;
+
+    for (const model of candidateModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            temperature: 0.8,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                theme: {
+                  type: Type.STRING,
+                  enum: ["festive-pine", "ivory-gold", "ruby-minimal"],
+                },
+                eyebrow: { type: Type.STRING },
+                subject: { type: Type.STRING },
+                preheader: { type: Type.STRING },
+                headline: { type: Type.STRING },
+                subheadline: { type: Type.STRING },
+                greetingLine: { type: Type.STRING },
+                bodyParagraph: { type: Type.STRING },
+                highlights: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      icon: { type: Type.STRING },
+                      title: { type: Type.STRING },
+                      subtitle: { type: Type.STRING },
+                    },
+                    required: ["icon", "title", "subtitle"],
+                  },
+                },
+                featuredCombos: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING },
+                      protein: { type: Type.STRING },
+                      monthlyLabel: { type: Type.STRING },
+                      badge: { type: Type.STRING },
+                    },
+                    required: ["name", "protein", "monthlyLabel"],
+                  },
+                },
+                ctaText: { type: Type.STRING },
+                ctaPath: { type: Type.STRING },
+                closingNote: { type: Type.STRING },
+              },
+              required: [
+                "theme",
+                "eyebrow",
+                "subject",
+                "preheader",
+                "headline",
+                "subheadline",
+                "greetingLine",
+                "bodyParagraph",
+                "highlights",
+                "featuredCombos",
+                "ctaText",
+                "ctaPath",
+                "closingNote",
+              ],
+            },
+          },
+        });
+
+        const raw = response.text?.trim();
+        if (!raw) throw new Error(`Respuesta vacía de Gemini (${model})`);
+        const parsed = aiDraftSchema.safeParse(JSON.parse(raw));
+        if (!parsed.success) {
+          throw new Error(`Formato JSON inválido de Gemini (${model})`);
+        }
+
+        validatedDraft = parsed.data;
+        break;
+      } catch (err) {
+        lastError = err;
+        console.warn(
+          `[GEMINI MARKETING RETRY ${model}]`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+
+    if (!validatedDraft) {
+      throw lastError instanceof Error
+        ? lastError
+        : new Error("Todos los modelos Gemini fallaron");
+    }
 
     return {
       draft: {
-        ...parsed.data,
+        ...validatedDraft,
         showWhatsappButton: true,
       },
       source: "GEMINI",

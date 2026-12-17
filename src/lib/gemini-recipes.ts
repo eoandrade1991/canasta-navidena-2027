@@ -159,7 +159,7 @@ export async function generateMonthlyRecipe(): Promise<RecipeGenerationResult> {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 15000 } });
 
     const previousTitlesList =
       sentTitles.length > 0
@@ -177,45 +177,78 @@ ${previousTitlesList}
 3. NO menciones marcas comerciales de ningún producto; usa únicamente nombres genéricos de los ingredientes y sus cantidades.
 4. Devuelve únicamente JSON válido cumpliendo el esquema solicitado: title, intro, ingredients (lista clara con cantidades), steps (pasos numerables claros y prácticos) y chefTip (un consejo útil del chef).`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        temperature: 0.85,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            title: { type: Type.STRING },
-            intro: { type: Type.STRING },
-            ingredients: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            steps: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            chefTip: { type: Type.STRING },
-          },
-          required: ["title", "intro", "ingredients", "steps", "chefTip"],
-        },
-      },
-    });
+    const preferredModel = process.env.GEMINI_MODEL?.trim();
+    const candidateModels = [
+      ...(preferredModel ? [preferredModel] : []),
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "gemini-4-hydrogen",
+    ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
-    const rawText = response.text?.trim();
-    if (!rawText) {
-      throw new Error("Respuesta vacía de Gemini API");
+    let validatedRecipe: GeneratedRecipe | null = null;
+    let lastError: unknown = null;
+
+    for (const model of candidateModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            temperature: 0.85,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                intro: { type: Type.STRING },
+                ingredients: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                steps: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                chefTip: { type: Type.STRING },
+              },
+              required: ["title", "intro", "ingredients", "steps", "chefTip"],
+            },
+          },
+        });
+
+        const rawText = response.text?.trim();
+        if (!rawText) {
+          throw new Error(`Respuesta vacía de Gemini API (${model})`);
+        }
+
+        const parsedJson = JSON.parse(rawText);
+        const validated = generatedRecipeSchema.safeParse(parsedJson);
+        if (!validated.success) {
+          throw new Error(
+            `El JSON devuelto por Gemini (${model}) no cumplió el esquema esperado`
+          );
+        }
+
+        validatedRecipe = validated.data;
+        break;
+      } catch (err) {
+        lastError = err;
+        console.warn(
+          `[GEMINI RECIPE RETRY ${model}]`,
+          err instanceof Error ? err.message : err
+        );
+      }
     }
 
-    const parsedJson = JSON.parse(rawText);
-    const validated = generatedRecipeSchema.safeParse(parsedJson);
-    if (!validated.success) {
-      throw new Error("El JSON devuelto por Gemini no cumplió el esquema esperado");
+    if (!validatedRecipe) {
+      throw lastError instanceof Error
+        ? lastError
+        : new Error("Todos los modelos Gemini fallaron");
     }
 
     const alreadyUsed = sentTitles.some(
-      (t) => t.trim().toLowerCase() === validated.data.title.trim().toLowerCase()
+      (t) =>
+        t.trim().toLowerCase() === validatedRecipe.title.trim().toLowerCase()
     );
     if (alreadyUsed) {
       return pickFallbackRecipe(
@@ -225,7 +258,7 @@ ${previousTitlesList}
     }
 
     return {
-      recipe: validated.data,
+      recipe: validatedRecipe,
       source: "GEMINI",
     };
   } catch (error) {
