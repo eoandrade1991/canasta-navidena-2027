@@ -328,3 +328,43 @@ model CorporateInstallmentPayment {
   @@index([installmentId, voidedAt])
   @@map("corporate_installment_payments")
 }
+
+model MarketingContact {
+  id               String    @id @default(cuid())
+  type             String    @default("PERSONA") @db.VarChar(20)
+  email            String    @unique @db.VarChar(191)
+  companyName      String?   @db.VarChar(180)
+  contactName      String    @db.VarChar(150)
+  whatsapp         String?   @db.VarChar(40)
+  source           String    @default("MANUAL") @db.VarChar(30)
+  subscribed       Boolean   @default(true)
+  unsubscribedAt   DateTime?
+  unsubscribeToken String    @unique @db.VarChar(120)
+  notes            String?   @db.VarChar(500)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([type, subscribed])
+  @@map("marketing_contacts")
+}
+
+model MarketingCampaign {
+  id            String    @id @default(cuid())
+  audience      String    @default("ALL") @db.VarChar(20)
+  subject       String    @db.VarChar(200)
+  preheader     String?   @db.VarChar(250)
+  designJson    Json
+  renderedHtml  String    @db.LongText
+  status        String    @default("ENVIADA") @db.VarChar(30)
+  totalTargeted Int       @default(0)
+  sentCount     Int       @default(0)
+  failedCount   Int       @default(0)
+  skippedCount  Int       @default(0)
+  sentBy        String?   @db.VarChar(191)
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([createdAt])
+  @@map("marketing_campaigns")
+}

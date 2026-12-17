@@ -17,6 +17,7 @@ interface MailOptions {
   to: string;
   subject: string;
   html: string;
+  headers?: Record<string, string>;
   attachments?: {
     filename: string;
     content: Buffer;
@@ -122,6 +123,7 @@ export async function sendMailSafe(
       to: options.to,
       subject: options.subject,
       html: options.html,
+      headers: options.headers,
       attachments: options.attachments,
     });
     return { sent: true };

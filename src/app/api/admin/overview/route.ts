@@ -7,6 +7,7 @@ import { getAdminReferralsData } from "@/lib/referrals";
 import { ensureInstallmentPaymentsTable, roundMoney } from "@/lib/installment-payments";
 import { ensureCancellationRequestsTable } from "@/lib/cancellations";
 import { ensureCorporateOrderTables } from "@/lib/corporate-orders";
+import { ensureEmailMarketingTables } from "@/lib/email-marketing";
 import { getSiteConfig } from "@/lib/site-config";
 
 export async function GET() {
@@ -27,6 +28,7 @@ export async function GET() {
       ensureInstallmentPaymentsTable(),
       ensureCancellationRequestsTable(),
       ensureCorporateOrderTables(),
+      ensureEmailMarketingTables(),
     ]);
 
     const [
@@ -38,6 +40,7 @@ export async function GET() {
       pendingQuotes,
       pendingCancellations,
       activeCorporateOrders,
+      marketingSubscribedCount,
       settings,
       referralsData,
       siteConfig,
@@ -66,6 +69,7 @@ export async function GET() {
       prisma.corporateQuote.count({ where: { status: "PENDIENTE" } }),
       prisma.cancellationRequest.count({ where: { status: "PENDIENTE" } }),
       prisma.corporateOrder.count({ where: { status: "ACTIVA" } }),
+      prisma.marketingContact.count({ where: { subscribed: true } }),
       getSystemSettings(),
       getAdminReferralsData(),
       getSiteConfig(),
@@ -111,6 +115,7 @@ export async function GET() {
         pendingQuotes,
         pendingCancellations,
         activeCorporateOrders,
+        marketingSubscribedCount,
         totalReferrals: referralsData.summary.totalReferrals,
         earnedReferralsPending: referralsData.summary.earnedPendingDelivery,
       },

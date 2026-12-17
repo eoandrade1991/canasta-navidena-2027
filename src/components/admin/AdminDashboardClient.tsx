@@ -12,11 +12,14 @@ import {
   DollarSign,
   Download,
   Edit3,
+  ExternalLink,
   FileText,
   Gift,
   History,
   Loader2,
   LogOut,
+  Mail,
+  Menu,
   MessageCircle,
   RotateCcw,
   Search,
@@ -45,6 +48,7 @@ import type { AdminCancellationItem } from "@/lib/cancellations";
 import AdminAuditTab from "@/components/admin/AdminAuditTab";
 import AdminCorporateTab from "@/components/admin/AdminCorporateTab";
 import AdminSiteSettingsCard from "@/components/admin/AdminSiteSettingsCard";
+import AdminEmailMarketingTab from "@/components/admin/AdminEmailMarketingTab";
 
 interface AdminKpis {
   totalClients: number;
@@ -57,6 +61,7 @@ interface AdminKpis {
   pendingQuotes: number;
   pendingCancellations: number;
   activeCorporateOrders: number;
+  marketingSubscribedCount: number;
   totalReferrals: number;
   earnedReferralsPending: number;
 }
@@ -162,8 +167,16 @@ export default function AdminDashboardClient({
     initialSiteConfig || DEFAULT_SITE_CONFIG
   );
   const [activeTab, setActiveTab] = useState<
-    "clients" | "disabled" | "referrals" | "quotes" | "audit" | "recipes" | "settings"
+    | "clients"
+    | "disabled"
+    | "marketing"
+    | "referrals"
+    | "quotes"
+    | "audit"
+    | "recipes"
+    | "settings"
   >("clients");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Overview & Settings
   const [kpis, setKpis] = useState<AdminKpis>({
@@ -177,6 +190,7 @@ export default function AdminDashboardClient({
     pendingQuotes: 0,
     pendingCancellations: 0,
     activeCorporateOrders: 0,
+    marketingSubscribedCount: 0,
     totalReferrals: 0,
     earnedReferralsPending: 0,
   });
@@ -1152,46 +1166,284 @@ export default function AdminDashboardClient({
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1A2421]">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#0F3D2E] text-[#FAF8F5] border-b-2 border-[#D4AF37] shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center shrink-0">
+  const navGroups = [
+    {
+      title: "Operación",
+      items: [
+        {
+          id: "clients" as const,
+          label: "Clientes y Pagos",
+          icon: Users,
+          badge:
+            kpis.pendingCancellations > 0
+              ? `${kpis.pendingCancellations}`
+              : null,
+          badgeAlert: kpis.pendingCancellations > 0,
+        },
+        {
+          id: "disabled" as const,
+          label: "Inhabilitados",
+          icon: UserX,
+          badge: `${kpis.disabledClients}`,
+          badgeAlert: false,
+        },
+      ],
+    },
+    {
+      title: "Marketing y Crecimiento",
+      items: [
+        {
+          id: "marketing" as const,
+          label: "Email Marketing",
+          icon: Mail,
+          badge: `${kpis.marketingSubscribedCount}`,
+          badgeAlert: false,
+        },
+        {
+          id: "referrals" as const,
+          label: "Referidos",
+          icon: Gift,
+          badge:
+            kpis.earnedReferralsPending > 0
+              ? `${kpis.earnedReferralsPending}`
+              : null,
+          badgeAlert: false,
+        },
+        {
+          id: "recipes" as const,
+          label: "Recetas y Difusión",
+          icon: ChefHat,
+          badge: null,
+          badgeAlert: false,
+        },
+      ],
+    },
+    {
+      title: "Empresas",
+      items: [
+        {
+          id: "quotes" as const,
+          label: "Corporativas",
+          icon: Building2,
+          badge:
+            kpis.pendingQuotes > 0
+              ? `${kpis.pendingQuotes} nov.`
+              : `${kpis.activeCorporateOrders}`,
+          badgeAlert: kpis.pendingQuotes > 0,
+        },
+      ],
+    },
+    {
+      title: "Sistema",
+      items: [
+        {
+          id: "audit" as const,
+          label: "Auditoría",
+          icon: History,
+          badge: null,
+          badgeAlert: false,
+        },
+        {
+          id: "settings" as const,
+          label: "Configuración",
+          icon: Settings,
+          badge: null,
+          badgeAlert: false,
+        },
+      ],
+    },
+  ];
+
+  const sectionMeta: Record<
+    typeof activeTab,
+    { title: string; subtitle: string }
+  > = {
+    clients: {
+      title: "Clientes, Canastas y Pagos",
+      subtitle:
+        "Matriz mensual de abonos, pagos parciales, ediciones, recibos PDF y cancelaciones.",
+    },
+    disabled: {
+      title: "Clientes Inhabilitados",
+      subtitle:
+        "Perfiles retirados de la campaña con todo su historial y comprobantes conservados.",
+    },
+    marketing: {
+      title: "Estudio de Email Marketing",
+      subtitle:
+        "Gestiona contactos B2B/B2C, diseña campañas minimalistas con IA, simula en PC/móvil y envía masivamente.",
+    },
+    referrals: {
+      title: "Programa de Referidos",
+      subtitle:
+        "Seguimiento de códigos REF-..., progreso de 6 cuotas y entrega de pollos navideños.",
+    },
+    quotes: {
+      title: "Canastas Empresariales y Cotizaciones",
+      subtitle:
+        "Control de cuotas empresariales, apartado de personalización, portales B2B y cotizaciones.",
+    },
+    audit: {
+      title: "Auditoría de Transacciones",
+      subtitle:
+        "Registro cronológico inmutable de cada pago, abono, edición, anulación, cancelación y cambio.",
+    },
+    recipes: {
+      title: "Recetas Navideñas y Difusión",
+      subtitle:
+        "Automatización mensual con Gemini AI y envío de recetas a clientes suscritos.",
+    },
+    settings: {
+      title: "Administrar Página, SMTP y Atrasos",
+      subtitle:
+        "Edita teléfono WhatsApp, cuentas bancarias, día límite mensual y verifica el servidor SMTP.",
+    },
+  };
+
+  function renderSidebarContent() {
+    return (
+      <div className="flex flex-col h-full">
+        {/* Brand */}
+        <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#D4AF37] text-[#0F3D2E] flex items-center justify-center shrink-0 shadow-sm">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <span className="font-serif font-bold text-sm sm:text-base block leading-tight truncate">
-                INEGO INDUSTRIAS — ADMIN
+              <span className="font-serif font-bold text-sm text-white block leading-tight truncate">
+                INEGO INDUSTRIAS
               </span>
-              <span className="text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.18em] text-[#D4AF37] font-bold block truncate">
-                Canasta Navideña 2027
-                <span className="hidden sm:inline"> • {adminName}</span>
+              <span className="text-[10px] uppercase tracking-[0.16em] text-[#D4AF37] font-bold block truncate">
+                Admin • Navidad 2027
               </span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Cerrar menú"
+            className="lg:hidden p-1.5 rounded-lg hover:bg-white/10 text-white/80"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Grouped Navigation */}
+        <nav className="flex-1 overflow-y-auto px-3.5 py-4 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.title} className="space-y-1.5">
+              <p className="px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D4AF37]/80">
+                {group.title}
+              </p>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMobileNavOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                        active
+                          ? "bg-white text-[#0F3D2E] shadow-md font-bold"
+                          : "text-[#FAF8F5]/85 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active ? "text-[#C82333]" : "text-[#D4AF37]"
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.badge !== null && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                            item.badgeAlert
+                              ? "bg-[#C82333] text-white"
+                              : active
+                              ? "bg-[#0F3D2E]/10 text-[#0F3D2E]"
+                              : "bg-white/15 text-[#F3E5AB]"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        {/* Footer / Admin Identity */}
+        <div className="p-4 border-t border-white/10 space-y-2.5 bg-[#09261C]/50">
+          <div className="px-2">
+            <p className="text-[10px] uppercase tracking-wider text-[#D4AF37] font-bold">
+              Administrador
+            </p>
+            <p className="text-xs font-semibold text-white truncate">
+              {adminName}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             <Link
               href="/"
-              className="px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold transition"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white transition"
             >
-              <span className="sm:hidden">Web</span>
-              <span className="hidden sm:inline">Ver Landing</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#D4AF37]" />
+              Landing
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              aria-label="Salir"
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold transition"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-white/20 hover:bg-white/10 text-[11px] font-semibold text-white transition"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Salir</span>
+              Salir
             </button>
           </div>
         </div>
-      </header>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1A2421]">
+      {/* Fixed Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 z-30 bg-[#0F3D2E] text-[#FAF8F5] border-r-2 border-[#D4AF37]/70 shadow-xl">
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Drawer Sidebar */}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileNavOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            />
+            <motion.aside
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ type: "tween", duration: 0.2 }}
+              className="relative z-10 w-72 max-w-[85vw] bg-[#0F3D2E] text-[#FAF8F5] border-r-2 border-[#D4AF37] shadow-2xl"
+            >
+              {renderSidebarContent()}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Toast */}
       <AnimatePresence>
@@ -1211,130 +1463,121 @@ export default function AdminDashboardClient({
         )}
       </AnimatePresence>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
-        {/* KPIs */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
-              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-                Total Clientes
-              </span>
-              <Users className="w-4 h-4 text-[#D4AF37] shrink-0" />
-            </div>
-            <p className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E] mt-2 break-words">
-              {kpis.totalClients}
-            </p>
-            <p className="text-[11px] text-[#52606D] mt-1">
-              {kpis.disabledClients > 0
-                ? `Activos • ${kpis.disabledClients} inhabilitado(s)`
-                : "Registrados en campaña 2027"}
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
-              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-                Canastas Activas
-              </span>
-              <ShoppingBasket className="w-4 h-4 text-[#D4AF37] shrink-0" />
-            </div>
-            <p className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E] mt-2 break-words">
-              {kpis.activeSubscriptions}
-            </p>
-            <p className="text-[11px] text-[#52606D] mt-1">
-              Suscripciones en curso
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
-              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-                Recaudación del Mes
-              </span>
-              <DollarSign className="w-4 h-4 text-emerald-600 shrink-0" />
-            </div>
-            <p className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-2 break-words">
-              ${kpis.monthlyRevenue.toFixed(2)}
-            </p>
-            <p className="text-[11px] text-[#52606D] mt-1 break-words">
-              Acumulado total: USD ${kpis.totalRevenue.toFixed(2)}
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 p-3.5 sm:p-5 shadow-sm">
-            <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
-              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-                Cuotas Atrasadas
-              </span>
-              <AlertTriangle className="w-4 h-4 text-[#C82333] shrink-0" />
-            </div>
-            <p
-              className={`text-2xl sm:text-3xl font-extrabold mt-2 break-words ${
-                kpis.overdueInstallments > 0
-                  ? "text-[#C82333]"
-                  : "text-emerald-700"
-              }`}
+      {/* Main Content Shell */}
+      <div className="lg:pl-64 min-h-screen flex flex-col min-w-0">
+        {/* Clean Contextual Top Bar */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#0F3D2E]/10 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Abrir menú"
+              className="lg:hidden p-2 rounded-xl bg-[#0F3D2E] text-white shrink-0"
             >
-              {kpis.overdueInstallments}
-            </p>
-            <p className="text-[11px] text-[#52606D] mt-1">
-              Cotizaciones pendientes: {kpis.pendingQuotes}
-            </p>
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-serif font-bold text-base sm:text-xl text-[#0F3D2E] truncate">
+                {sectionMeta[activeTab].title}
+              </h1>
+              <p className="hidden sm:block text-xs text-[#52606D] truncate">
+                {sectionMeta[activeTab].subtitle}
+              </p>
+            </div>
           </div>
-        </div>
 
-        {/* Navigation Tabs */}
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-b border-[#0F3D2E]/15 pb-3">
-          {(
-            [
-              { id: "clients", label: "Clientes y Pagos", icon: Users },
-              {
-                id: "disabled",
-                label: `Inhabilitados (${kpis.disabledClients})`,
-                icon: UserX,
-              },
-              {
-                id: "referrals",
-                label: `Referidos (${kpis.earnedReferralsPending})`,
-                icon: Gift,
-              },
-              {
-                id: "quotes",
-                label: `Corporativas (${kpis.pendingQuotes})`,
-                icon: Building2,
-              },
-              {
-                id: "audit",
-                label: "Auditoría",
-                icon: History,
-              },
-              { id: "recipes", label: "Recetas y Difusión", icon: ChefHat },
-              { id: "settings", label: "Configuración", icon: Settings },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                  active
-                    ? "bg-[#0F3D2E] text-white shadow-sm"
-                    : "bg-white text-[#0F3D2E] border border-[#0F3D2E]/15 hover:border-[#D4AF37]"
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab("marketing")}
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F3D2E]/10 hover:bg-[#0F3D2E]/15 text-[#0F3D2E] text-xs font-bold transition"
+            >
+              <Mail className="w-3.5 h-3.5 text-[#C82333]" />
+              Campañas ({kpis.marketingSubscribedCount})
+            </button>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0F3D2E]/20 hover:border-[#D4AF37] text-xs font-semibold text-[#0F3D2E] transition"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span className="hidden sm:inline">Ver Web</span>
+            </Link>
+          </div>
+        </header>
+
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 min-w-0">
+          {/* KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 border-l-4 border-l-[#0F3D2E] p-3.5 sm:p-4 shadow-sm">
+              <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Clientes Activos
+                </span>
+                <Users className="w-4 h-4 text-[#D4AF37] shrink-0" />
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E] mt-1.5 break-words">
+                {kpis.totalClients}
+              </p>
+              <p className="text-[11px] text-[#52606D] mt-0.5">
+                {kpis.disabledClients > 0
+                  ? `${kpis.disabledClients} inhabilitado(s)`
+                  : "Campaña 2027"}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 border-l-4 border-l-[#D4AF37] p-3.5 sm:p-4 shadow-sm">
+              <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Canastas Activas
+                </span>
+                <ShoppingBasket className="w-4 h-4 text-[#D4AF37] shrink-0" />
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#0F3D2E] mt-1.5 break-words">
+                {kpis.activeSubscriptions}
+              </p>
+              <p className="text-[11px] text-[#52606D] mt-0.5">
+                Empresariales activos: {kpis.activeCorporateOrders}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 border-l-4 border-l-emerald-600 p-3.5 sm:p-4 shadow-sm">
+              <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Recaudación del Mes
+                </span>
+                <DollarSign className="w-4 h-4 text-emerald-600 shrink-0" />
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1.5 break-words">
+                ${kpis.monthlyRevenue.toFixed(2)}
+              </p>
+              <p className="text-[11px] text-[#52606D] mt-0.5 break-words">
+                Acumulado: USD ${kpis.totalRevenue.toFixed(2)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-[#0F3D2E]/15 border-l-4 border-l-[#C82333] p-3.5 sm:p-4 shadow-sm">
+              <div className="flex items-center justify-between text-[#0F3D2E]/70 gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Cuotas Atrasadas
+                </span>
+                <AlertTriangle className="w-4 h-4 text-[#C82333] shrink-0" />
+              </div>
+              <p
+                className={`text-2xl sm:text-3xl font-extrabold mt-1.5 break-words ${
+                  kpis.overdueInstallments > 0
+                    ? "text-[#C82333]"
+                    : "text-emerald-700"
                 }`}
               >
-                <Icon
-                  className={`w-4 h-4 ${active ? "text-[#D4AF37]" : "text-[#0F3D2E]/70"}`}
-                />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+                {kpis.overdueInstallments}
+              </p>
+              <p className="text-[11px] text-[#52606D] mt-0.5">
+                Suscritos Marketing: {kpis.marketingSubscribedCount}
+              </p>
+            </div>
+          </div>
 
-        {/* TAB 1: CLIENTS & PAYMENTS (EXCEL-STYLE MATRIX TABLE) */}
+          {/* TAB 1: CLIENTS & PAYMENTS (EXCEL-STYLE MATRIX TABLE) */}
         {activeTab === "clients" && (
           <div className="space-y-4">
             {/* Pending Cancellation Requests Banner */}
@@ -1713,6 +1956,16 @@ export default function AdminDashboardClient({
               )}
             </div>
           </div>
+        )}
+
+        {/* EMAIL MARKETING TAB */}
+        {activeTab === "marketing" && (
+          <AdminEmailMarketingTab
+            siteConfig={siteConfig}
+            adminEmail={siteConfig.email}
+            showToast={showToast}
+            onContactsUpdated={fetchOverview}
+          />
         )}
 
         {/* TAB 4: CORPORATE QUOTES & ORDERS */}
@@ -2150,7 +2403,8 @@ export default function AdminDashboardClient({
           </div>
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Payment Recording / Receipt Inspection Modal */}
       <AnimatePresence>

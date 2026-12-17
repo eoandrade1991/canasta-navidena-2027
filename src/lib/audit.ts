@@ -19,7 +19,10 @@ export type AuditAction =
   | "CORPORATE_ORDER_UPDATE"
   | "CORPORATE_PAYMENT_RECORD"
   | "CORPORATE_PAYMENT_EDIT"
-  | "CORPORATE_PAYMENT_UNDO";
+  | "CORPORATE_PAYMENT_UNDO"
+  | "MARKETING_CAMPAIGN_SEND"
+  | "MARKETING_CONTACTS_IMPORT"
+  | "MARKETING_UNSUBSCRIBE";
 
 export interface AuditLogItem {
   id: string;
@@ -143,6 +146,11 @@ export async function getAuditLogs(options?: {
       "CORPORATE_PAYMENT_UNDO",
     ],
     SITE: ["SITE_CONFIG_UPDATE"],
+    MARKETING: [
+      "MARKETING_CAMPAIGN_SEND",
+      "MARKETING_CONTACTS_IMPORT",
+      "MARKETING_UNSUBSCRIBE",
+    ],
   };
 
   const rows = await prisma.auditLog.findMany({
