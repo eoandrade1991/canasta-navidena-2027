@@ -31,6 +31,10 @@ const patchSchema = z.object({
   adminNotes: z.string().trim().max(400).optional().nullable(),
   photoUpload: photoUploadSchema.optional(),
   driveLink: z.string().trim().max(500).optional(),
+  photoFit: z.enum(["cover", "contain"]).optional(),
+  photoPosX: z.coerce.number().min(0).max(100).optional(),
+  photoPosY: z.coerce.number().min(0).max(100).optional(),
+  photoZoom: z.coerce.number().min(1).max(2.5).optional(),
 });
 
 export async function PATCH(
@@ -131,6 +135,18 @@ export async function PATCH(
           : {}),
         ...(parsed.data.adminNotes !== undefined
           ? { adminNotes: parsed.data.adminNotes?.trim() || null }
+          : {}),
+        ...(parsed.data.photoFit !== undefined
+          ? { photoFit: parsed.data.photoFit }
+          : {}),
+        ...(parsed.data.photoPosX !== undefined
+          ? { photoPosX: parsed.data.photoPosX }
+          : {}),
+        ...(parsed.data.photoPosY !== undefined
+          ? { photoPosY: parsed.data.photoPosY }
+          : {}),
+        ...(parsed.data.photoZoom !== undefined
+          ? { photoZoom: parsed.data.photoZoom }
           : {}),
         ...(photoUpdate || {}),
         status: nextStatus,

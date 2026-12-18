@@ -98,3 +98,39 @@ export async function compressImageFileToBase64(
     };
   }
 }
+
+export async function rotateCompressedImage90(
+  payload: CompressedImagePayload,
+  quality = 0.85
+): Promise<CompressedImagePayload> {
+  const img = await loadImage(payload.dataUrl);
+  const srcWidth = img.naturalWidth || img.width;
+  const srcHeight = img.naturalHeight || img.height;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = srcHeight;
+  canvas.height = srcWidth;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("No se pudo rotar la imagen en este navegador.");
+  }
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(img, -srcWidth / 2, -srcHeight / 2);
+
+  const rotatedUrl = canvas.toDataURL("image/jpeg", quality);
+  const base64Data = rotatedUrl.split(",")[1] || "";
+  const sizeBytes = Math.floor((base64Data.length * 3) / 4);
+  const baseName = payload.fileName.replace(/\.[^.]+$/, "") || "entrega";
+
+  return {
+    base64Data,
+    mimeType: "image/jpeg",
+    dataUrl: rotatedUrl,
+    fileName: `${baseName}.jpg`,
+    sizeBytes,
+  };
+}

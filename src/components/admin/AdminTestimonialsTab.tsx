@@ -24,12 +24,44 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { compressImageFileToBase64 } from "@/lib/image-client";
+import {
+  compressImageFileToBase64,
+  rotateCompressedImage90,
+  type CompressedImagePayload,
+} from "@/lib/image-client";
 import type {
+  PhotoFramingConfig,
   TestimonialCustomerType,
   TestimonialItem,
   TestimonialStatus,
 } from "@/lib/testimonials";
+import FramedTestimonialImage from "@/components/testimonials/FramedTestimonialImage";
+import PhotoFramingEditor from "@/components/testimonials/PhotoFramingEditor";
+
+const DEFAULT_FRAMING: PhotoFramingConfig = {
+  photoFit: "cover",
+  photoPosX: 50,
+  photoPosY: 50,
+  photoZoom: 1,
+};
+
+function extractClientDriveId(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  if (/^[a-zA-Z0-9_-]{20,80}$/.test(raw)) return raw;
+  const patterns = [
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,120})/i,
+    /drive\.google\.com\/open\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,120})/i,
+    /drive\.google\.com\/uc\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,120})/i,
+    /drive\.google\.com\/thumbnail\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,120})/i,
+    /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]{10,120})/i,
+  ];
+  for (const re of patterns) {
+    const m = raw.match(re);
+    if (m?.[1]) return m[1];
+  }
+  return null;
+}
 
 interface AdminTestimonialsTabProps {
   showToast: (type: "success" | "error", text: string) => void;
@@ -79,14 +111,11 @@ export default function AdminTestimonialsTab({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<TestimonialItem | null>(null);
   const [photoMode, setPhotoMode] = useState<"UPLOAD" | "LINK">("UPLOAD");
-  const [photoUpload, setPhotoUpload] = useState<{
-    base64Data: string;
-    mimeType: string;
-    dataUrl: string;
-    fileName: string;
-    sizeBytes: number;
-  } | null>(null);
+  const [photoUpload, setPhotoUpload] =
+    useState<CompressedImagePayload | null>(null);
   const [driveLink, setDriveLink] = useState("");
+  const [framing, setFraming] = useState<PhotoFramingConfig>(DEFAULT_FRAMING);
+  const [rotating, setRotating] = useState(false);
   const [compressing, setCompressing] = useState(false);
 
   const [displayName, setDisplayName] = useState("");
@@ -168,6 +197,7 @@ export default function AdminTestimonialsTab({
     setPhotoMode("UPLOAD");
     setPhotoUpload(null);
     setDriveLink("");
+    setFraming(DEFAULT_FRAMING);
     setDisplayName("");
     setCustomerType("PERSONA");
     setCity("");
@@ -187,6 +217,12 @@ export default function AdminTestimonialsTab({
     setPhotoMode("UPLOAD");
     setPhotoUpload(null);
     setDriveLink("");
+    setFraming({
+      photoFit: item.photoFit || "cover",
+      photoPosX: item.photoPosX ?? 50,
+      photoPosY: item.photoPosY ?? 50,
+      photoZoom: item.photoZoom ?? 1,
+    });
     setDisplayName(item.displayName);
     setCustomerType(item.customerType);
     setCity(item.city || "");
@@ -208,6 +244,7 @@ export default function AdminTestimonialsTab({
     try {
       const compressed = await compressImageFileToBase64(file);
       setPhotoUpload(compressed);
+      setFraming(DEFAULT_FRAMING);
     } catch (err) {
       showToast(
         "error",
@@ -216,6 +253,22 @@ export default function AdminTestimonialsTab({
     } finally {
       setCompressing(false);
       e.target.value = "";
+    }
+  };
+
+  const handleRotateUpload = async () => {
+    if (!photoUpload) return;
+    setRotating(true);
+    try {
+      const rotated = await rotateCompressedImage90(photoUpload);
+      setPhotoUpload(rotated);
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error ? err.message : "No se pudo rotar la imagen."
+      );
+    } finally {
+      setRotating(false);
     }
   };
 
@@ -244,6 +297,10 @@ export default function AdminTestimonialsTab({
         isFeatured,
         sortOrder,
         adminNotes: adminNotes.trim() || null,
+        photoFit: framing.photoFit,
+        photoPosX: framing.photoPosX,
+        photoPosY: framing.photoPosY,
+        photoZoom: framing.photoZoom,
       };
 
       if (photoMode === "UPLOAD" && photoUpload) {
@@ -613,15 +670,18 @@ export default function AdminTestimonialsTab({
                 <button
                   type="button"
                   onClick={() => setPreviewPhoto(item)}
-                  className="relative w-full sm:w-40 h-44 sm:h-40 rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#D4AF37]/40 shrink-0 group"
+                  className="relative w-full sm:w-36 aspect-[4/5] rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#D4AF37]/40 shrink-0 group"
                 >
-                  <img
+                  <FramedTestimonialImage
                     src={item.photoUrl}
                     alt={item.displayName}
-                    className="w-full h-full object-cover group-hover:scale-105 transition"
+                    photoFit={item.photoFit}
+                    photoPosX={item.photoPosX}
+                    photoPosY={item.photoPosY}
+                    photoZoom={item.photoZoom}
                   />
                   {item.isFeatured && (
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#0F3D2E] text-[10px] font-extrabold shadow">
+                    <span className="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#0F3D2E] text-[10px] font-extrabold shadow">
                       Destacada
                     </span>
                   )}
@@ -873,40 +933,33 @@ export default function AdminTestimonialsTab({
                 </div>
 
                 {photoMode === "UPLOAD" ? (
-                  <div className="flex flex-col sm:flex-row items-center gap-3">
-                    {(photoUpload?.dataUrl || editingItem?.photoUrl) && (
-                      <img
-                        src={photoUpload?.dataUrl || editingItem?.photoUrl}
-                        alt="Vista previa"
-                        className="w-28 h-24 rounded-xl object-cover border border-[#D4AF37]/40 shrink-0"
-                      />
+                  <label className="w-full flex flex-col items-center justify-center py-4 px-3 rounded-xl border-2 border-dashed border-[#0F3D2E]/25 bg-[#FAF8F5] hover:border-[#D4AF37] cursor-pointer text-center">
+                    {compressing ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-[#0F3D2E]" />
+                    ) : (
+                      <Camera className="w-5 h-5 text-[#D4AF37] mb-1" />
                     )}
-                    <label className="flex-1 w-full flex flex-col items-center justify-center py-4 px-3 rounded-xl border-2 border-dashed border-[#0F3D2E]/25 bg-[#FAF8F5] hover:border-[#D4AF37] cursor-pointer text-center">
-                      {compressing ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-[#0F3D2E]" />
-                      ) : (
-                        <Camera className="w-5 h-5 text-[#D4AF37] mb-1" />
-                      )}
-                      <span className="text-xs font-bold text-[#0F3D2E]">
-                        {compressing
-                          ? "Optimizando imagen..."
-                          : photoUpload
-                            ? `Seleccionada: ${photoUpload.fileName}`
+                    <span className="text-xs font-bold text-[#0F3D2E]">
+                      {compressing
+                        ? "Optimizando imagen..."
+                        : photoUpload
+                          ? `Seleccionada: ${photoUpload.fileName}`
+                          : editingItem
+                            ? "Cambiar fotografía (opcional)"
                             : "Elegir fotografía desde PC o celular"}
-                      </span>
-                      <span className="text-[10px] text-[#52606D]">
-                        {driveConfigured
-                          ? "Se subirá automáticamente a tu Google Drive (5 TB)"
-                          : "Se guardará optimizada (o conecta Apps Script para Drive)"}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleModalFile}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
+                    </span>
+                    <span className="text-[10px] text-[#52606D]">
+                      {driveConfigured
+                        ? "Se subirá automáticamente a tu Google Drive (5 TB)"
+                        : "Se guardará optimizada (o conecta Apps Script para Drive)"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleModalFile}
+                      className="hidden"
+                    />
+                  </label>
                 ) : (
                   <div className="space-y-1.5">
                     <input
@@ -922,6 +975,28 @@ export default function AdminTestimonialsTab({
                     </p>
                   </div>
                 )}
+
+                {(() => {
+                  const linkId =
+                    photoMode === "LINK" ? extractClientDriveId(driveLink) : null;
+                  const framingPreviewSrc =
+                    photoMode === "UPLOAD"
+                      ? photoUpload?.dataUrl || editingItem?.photoUrl || null
+                      : linkId
+                        ? `/api/testimonials/image/${encodeURIComponent(linkId)}`
+                        : editingItem?.photoUrl || null;
+                  if (!framingPreviewSrc) return null;
+                  return (
+                    <PhotoFramingEditor
+                      src={framingPreviewSrc}
+                      value={framing}
+                      onChange={setFraming}
+                      onRotate90={photoUpload ? handleRotateUpload : undefined}
+                      rotating={rotating}
+                      compact
+                    />
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

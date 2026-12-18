@@ -19,6 +19,7 @@ import type {
   PublicTestimonialsResponse,
   TestimonialItem,
 } from "@/lib/testimonials";
+import FramedTestimonialImage from "@/components/testimonials/FramedTestimonialImage";
 
 interface TestimonialsSectionProps {
   data: PublicTestimonialsResponse;
@@ -172,9 +173,9 @@ export default function TestimonialsSection({
                 <div
                   className={`grid gap-6 ${
                     featuredItems.length === 1
-                      ? "grid-cols-1 max-w-3xl"
+                      ? "grid-cols-1 max-w-md"
                       : featuredItems.length === 2
-                        ? "grid-cols-1 lg:grid-cols-2"
+                        ? "grid-cols-1 lg:grid-cols-2 max-w-5xl"
                         : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
                   }`}
                 >
@@ -190,16 +191,18 @@ export default function TestimonialsSection({
                       <button
                         type="button"
                         onClick={() => setLightboxItem(item)}
-                        className="relative aspect-[16/10] w-full overflow-hidden bg-[#0F3D2E]/10 group text-left"
+                        className="relative aspect-[4/5] w-full overflow-hidden bg-[#0F3D2E]/10 group text-left"
                       >
-                        <img
+                        <FramedTestimonialImage
                           src={item.photoUrl}
                           alt={`Entrega de canasta a ${item.displayName}`}
-                          loading="lazy"
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                          photoFit={item.photoFit}
+                          photoPosX={item.photoPosX}
+                          photoPosY={item.photoPosY}
+                          photoZoom={item.photoZoom}
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-                        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                        <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+                        <div className="absolute top-3 left-3 z-20 flex flex-wrap gap-1.5">
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm ${
                               item.customerType === "EMPRESA"
@@ -222,7 +225,7 @@ export default function TestimonialsSection({
                             </span>
                           )}
                         </div>
-                        <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/55 backdrop-blur-sm text-white text-[11px] font-semibold opacity-90 group-hover:opacity-100">
+                        <span className="absolute bottom-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-black/55 backdrop-blur-sm text-white text-[11px] font-semibold opacity-90 group-hover:opacity-100">
                           Ampliar foto
                         </span>
                       </button>
@@ -323,14 +326,16 @@ export default function TestimonialsSection({
                       onClick={() => setLightboxItem(item)}
                       className="cursor-pointer rounded-2xl bg-white border border-[#0F3D2E]/15 hover:border-[#D4AF37] shadow-sm hover:shadow-lg transition overflow-hidden flex flex-col group"
                     >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF8F5]">
-                        <img
+                      <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#FAF8F5]">
+                        <FramedTestimonialImage
                           src={item.photoUrl}
                           alt={`Entrega a ${item.displayName}`}
-                          loading="lazy"
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                          photoFit={item.photoFit}
+                          photoPosX={item.photoPosX}
+                          photoPosY={item.photoPosY}
+                          photoZoom={item.photoZoom}
                         />
-                        <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-white/95 text-[#0F3D2E] text-[11px] font-bold shadow-sm inline-flex items-center gap-1">
+                        <div className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-full bg-white/95 text-[#0F3D2E] text-[11px] font-bold shadow-sm inline-flex items-center gap-1">
                           {item.customerType === "EMPRESA" ? (
                             <Building2 className="w-3 h-3 text-[#C82333]" />
                           ) : (
@@ -340,7 +345,7 @@ export default function TestimonialsSection({
                             ? "Empresa"
                             : "Familia"}
                         </div>
-                        <div className="absolute top-2.5 right-2.5 px-2 py-1 rounded-full bg-black/60 backdrop-blur-sm">
+                        <div className="absolute top-2.5 right-2.5 z-20 px-2 py-1 rounded-full bg-black/60 backdrop-blur-sm">
                           <StarRow rating={item.rating} size="sm" />
                         </div>
                       </div>

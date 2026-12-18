@@ -14,12 +14,26 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { compressImageFileToBase64 } from "@/lib/image-client";
+import {
+  compressImageFileToBase64,
+  rotateCompressedImage90,
+  type CompressedImagePayload,
+} from "@/lib/image-client";
 import type {
   ClientTestimonialsEligibility,
+  PhotoFramingConfig,
   TestimonialCustomerType,
   TestimonialItem,
 } from "@/lib/testimonials";
+import FramedTestimonialImage from "@/components/testimonials/FramedTestimonialImage";
+import PhotoFramingEditor from "@/components/testimonials/PhotoFramingEditor";
+
+const DEFAULT_FRAMING: PhotoFramingConfig = {
+  photoFit: "cover",
+  photoPosX: 50,
+  photoPosY: 50,
+  photoZoom: 1,
+};
 
 interface ClientTestimonialSectionProps {
   userName: string;
@@ -45,13 +59,10 @@ export default function ClientTestimonialSection({
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
 
-  const [photoPayload, setPhotoPayload] = useState<{
-    base64Data: string;
-    mimeType: string;
-    dataUrl: string;
-    fileName: string;
-    sizeBytes: number;
-  } | null>(null);
+  const [photoPayload, setPhotoPayload] =
+    useState<CompressedImagePayload | null>(null);
+  const [framing, setFraming] = useState<PhotoFramingConfig>(DEFAULT_FRAMING);
+  const [rotatingPhoto, setRotatingPhoto] = useState(false);
   const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -65,6 +76,7 @@ export default function ClientTestimonialSection({
     try {
       const compressed = await compressImageFileToBase64(file);
       setPhotoPayload(compressed);
+      setFraming(DEFAULT_FRAMING);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "No se pudo procesar la foto."
@@ -72,6 +84,21 @@ export default function ClientTestimonialSection({
     } finally {
       setCompressingPhoto(false);
       e.target.value = "";
+    }
+  };
+
+  const handleRotatePhoto = async () => {
+    if (!photoPayload) return;
+    setRotatingPhoto(true);
+    try {
+      const rotated = await rotateCompressedImage90(photoPayload);
+      setPhotoPayload(rotated);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "No se pudo rotar la imagen."
+      );
+    } finally {
+      setRotatingPhoto(false);
     }
   };
 
@@ -98,6 +125,10 @@ export default function ClientTestimonialSection({
           comboLabel: comboLabel || null,
           rating,
           comment,
+          photoFit: framing.photoFit,
+          photoPosX: framing.photoPosX,
+          photoPosY: framing.photoPosY,
+          photoZoom: framing.photoZoom,
           photoUpload: {
             base64Data: photoPayload.base64Data,
             mimeType: photoPayload.mimeType,
@@ -118,6 +149,7 @@ export default function ClientTestimonialSection({
       }));
       setComment("");
       setPhotoPayload(null);
+      setFraming(DEFAULT_FRAMING);
       setRating(5);
       setSuccessMsg(
         "¡Gracias! Tu foto y comentario fueron enviados. Te notificaremos por correo apenas administración los apruebe y publique."
@@ -212,13 +244,16 @@ export default function ClientTestimonialSection({
               </label>
 
               {photoPayload ? (
-                <div className="relative rounded-2xl overflow-hidden border border-[#D4AF37]/50 bg-[#FAF8F5]">
-                  <img
+                <div className="space-y-3">
+                  <PhotoFramingEditor
                     src={photoPayload.dataUrl}
-                    alt="Vista previa de tu foto"
-                    className="w-full h-52 object-cover"
+                    value={framing}
+                    onChange={setFraming}
+                    onRotate90={handleRotatePhoto}
+                    rotating={rotatingPhoto}
+                    compact
                   />
-                  <div className="px-3 py-2 bg-white border-t border-[#0F3D2E]/10 flex items-center justify-between text-[11px] text-[#52606D]">
+                  <div className="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/15 flex items-center justify-between text-[11px] text-[#52606D]">
                     <span className="truncate">
                       {photoPayload.fileName} (
                       {Math.max(1, Math.round(photoPayload.sizeBytes / 1024))}{" "}
@@ -226,11 +261,14 @@ export default function ClientTestimonialSection({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPhotoPayload(null)}
+                      onClick={() => {
+                        setPhotoPayload(null);
+                        setFraming(DEFAULT_FRAMING);
+                      }}
                       className="inline-flex items-center gap-1 text-[#C82333] font-bold hover:underline shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      Quitar
+                      Cambiar foto
                     </button>
                   </div>
                 </div>
@@ -441,11 +479,16 @@ export default function ClientTestimonialSection({
                 key={item.id}
                 className="rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/15 p-3 flex gap-3 items-start"
               >
-                <img
-                  src={item.photoUrl}
-                  alt={item.displayName}
-                  className="w-16 h-16 rounded-lg object-cover shrink-0 border border-[#D4AF37]/40"
-                />
+                <div className="w-16 aspect-[4/5] rounded-lg overflow-hidden shrink-0 border border-[#D4AF37]/40">
+                  <FramedTestimonialImage
+                    src={item.photoUrl}
+                    alt={item.displayName}
+                    photoFit={item.photoFit}
+                    photoPosX={item.photoPosX}
+                    photoPosY={item.photoPosY}
+                    photoZoom={item.photoZoom}
+                  />
+                </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <p className="text-xs font-bold text-[#0F3D2E] truncate">

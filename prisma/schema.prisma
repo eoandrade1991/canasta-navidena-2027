@@ -383,6 +383,10 @@ model DeliveryTestimonial {
   photoDriveFileId String?   @db.VarChar(191)
   photoUrl         String    @db.LongText
   storageProvider  String    @default("GOOGLE_DRIVE") @db.VarChar(30)
+  photoFit         String    @default("cover") @db.VarChar(16)
+  photoPosX        Float     @default(50)
+  photoPosY        Float     @default(50)
+  photoZoom        Float     @default(1)
   status           String    @default("APROBADO") @db.VarChar(20)
   isFeatured       Boolean   @default(false)
   sortOrder        Int       @default(0)

@@ -9,6 +9,40 @@ import {
 
 export type TestimonialCustomerType = "PERSONA" | "EMPRESA";
 export type TestimonialStatus = "PENDIENTE" | "APROBADO" | "RECHAZADO" | "OCULTO";
+export type TestimonialPhotoFit = "cover" | "contain";
+
+export interface PhotoFramingConfig {
+  photoFit: TestimonialPhotoFit;
+  photoPosX: number;
+  photoPosY: number;
+  photoZoom: number;
+}
+
+export function normalizePhotoFraming(input?: {
+  photoFit?: string | null;
+  photoPosX?: number | null;
+  photoPosY?: number | null;
+  photoZoom?: number | null;
+}): PhotoFramingConfig {
+  const fit: TestimonialPhotoFit =
+    input?.photoFit === "contain" ? "contain" : "cover";
+  const rawX = Number(input?.photoPosX);
+  const rawY = Number(input?.photoPosY);
+  const rawZoom = Number(input?.photoZoom);
+
+  return {
+    photoFit: fit,
+    photoPosX: Number.isFinite(rawX)
+      ? Math.min(100, Math.max(0, Math.round(rawX * 10) / 10))
+      : 50,
+    photoPosY: Number.isFinite(rawY)
+      ? Math.min(100, Math.max(0, Math.round(rawY * 10) / 10))
+      : 50,
+    photoZoom: Number.isFinite(rawZoom)
+      ? Math.min(2.5, Math.max(1, Math.round(rawZoom * 100) / 100))
+      : 1,
+  };
+}
 
 export interface TestimonialItem {
   id: string;
@@ -24,6 +58,10 @@ export interface TestimonialItem {
   photoDriveFileId: string | null;
   photoUrl: string;
   storageProvider: string;
+  photoFit: TestimonialPhotoFit;
+  photoPosX: number;
+  photoPosY: number;
+  photoZoom: number;
   status: TestimonialStatus;
   isFeatured: boolean;
   sortOrder: number;
@@ -83,6 +121,10 @@ export async function ensureTestimonialsTable(): Promise<void> {
       \`photoDriveFileId\` VARCHAR(191) NULL,
       \`photoUrl\` LONGTEXT NOT NULL,
       \`storageProvider\` VARCHAR(30) NOT NULL DEFAULT 'GOOGLE_DRIVE',
+      \`photoFit\` VARCHAR(16) NOT NULL DEFAULT 'cover',
+      \`photoPosX\` DOUBLE NOT NULL DEFAULT 50,
+      \`photoPosY\` DOUBLE NOT NULL DEFAULT 50,
+      \`photoZoom\` DOUBLE NOT NULL DEFAULT 1,
       \`status\` VARCHAR(20) NOT NULL DEFAULT 'APROBADO',
       \`isFeatured\` BOOLEAN NOT NULL DEFAULT false,
       \`sortOrder\` INTEGER NOT NULL DEFAULT 0,
@@ -98,6 +140,38 @@ export async function ensureTestimonialsTable(): Promise<void> {
       PRIMARY KEY (\`id\`)
     ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
   `);
+
+  // Auto-add framing columns if delivery_testimonials already existed before this update
+  const existingCols = await prisma.$queryRawUnsafe<Array<{ COLUMN_NAME: string }>>(`
+    SELECT COLUMN_NAME
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'delivery_testimonials'
+  `);
+  const colNames = new Set(existingCols.map((c) => c.COLUMN_NAME));
+  const missingAlters: Array<[string, string]> = [
+    [
+      "photoFit",
+      "ALTER TABLE `delivery_testimonials` ADD COLUMN `photoFit` VARCHAR(16) NOT NULL DEFAULT 'cover' AFTER `storageProvider`",
+    ],
+    [
+      "photoPosX",
+      "ALTER TABLE `delivery_testimonials` ADD COLUMN `photoPosX` DOUBLE NOT NULL DEFAULT 50 AFTER `photoFit`",
+    ],
+    [
+      "photoPosY",
+      "ALTER TABLE `delivery_testimonials` ADD COLUMN `photoPosY` DOUBLE NOT NULL DEFAULT 50 AFTER `photoPosX`",
+    ],
+    [
+      "photoZoom",
+      "ALTER TABLE `delivery_testimonials` ADD COLUMN `photoZoom` DOUBLE NOT NULL DEFAULT 1 AFTER `photoPosY`",
+    ],
+  ];
+  for (const [col, ddl] of missingAlters) {
+    if (!colNames.has(col)) {
+      await prisma.$executeRawUnsafe(ddl);
+    }
+  }
 
   testimonialsTableEnsured = true;
 }
@@ -116,6 +190,10 @@ function formatTestimonial(row: {
   photoDriveFileId: string | null;
   photoUrl: string;
   storageProvider: string;
+  photoFit: string;
+  photoPosX: number;
+  photoPosY: number;
+  photoZoom: number;
   status: string;
   isFeatured: boolean;
   sortOrder: number;
@@ -123,6 +201,13 @@ function formatTestimonial(row: {
   publishedAt: Date | null;
   createdAt: Date;
 }): TestimonialItem {
+  const framing = normalizePhotoFraming({
+    photoFit: row.photoFit,
+    photoPosX: row.photoPosX,
+    photoPosY: row.photoPosY,
+    photoZoom: row.photoZoom,
+  });
+
   return {
     id: row.id,
     userId: row.userId,
@@ -137,6 +222,10 @@ function formatTestimonial(row: {
     photoDriveFileId: row.photoDriveFileId,
     photoUrl: row.photoUrl,
     storageProvider: row.storageProvider,
+    photoFit: framing.photoFit,
+    photoPosX: framing.photoPosX,
+    photoPosY: framing.photoPosY,
+    photoZoom: framing.photoZoom,
     status: (row.status as TestimonialStatus) || "PENDIENTE",
     isFeatured: Boolean(row.isFeatured),
     sortOrder: Number(row.sortOrder) || 0,

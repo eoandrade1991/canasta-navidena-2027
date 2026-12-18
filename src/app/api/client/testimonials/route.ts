@@ -37,6 +37,10 @@ const createClientTestimonialSchema = z.object({
     .max(600, "El comentario no puede superar 600 caracteres."),
   photoUpload: photoUploadSchema.optional(),
   driveLink: z.string().trim().max(500).optional(),
+  photoFit: z.enum(["cover", "contain"]).default("cover"),
+  photoPosX: z.coerce.number().min(0).max(100).default(50),
+  photoPosY: z.coerce.number().min(0).max(100).default(50),
+  photoZoom: z.coerce.number().min(1).max(2.5).default(1),
 });
 
 export async function GET() {
@@ -142,6 +146,10 @@ export async function POST(request: Request) {
         photoDriveFileId: photo.photoDriveFileId,
         photoUrl: photo.photoUrl,
         storageProvider: photo.storageProvider,
+        photoFit: parsed.data.photoFit,
+        photoPosX: parsed.data.photoPosX,
+        photoPosY: parsed.data.photoPosY,
+        photoZoom: parsed.data.photoZoom,
         status: "PENDIENTE",
         isFeatured: false,
         sortOrder: 0,
