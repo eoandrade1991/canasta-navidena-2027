@@ -387,6 +387,7 @@ model DeliveryTestimonial {
   photoPosX        Float     @default(50)
   photoPosY        Float     @default(50)
   photoZoom        Float     @default(1)
+  photoCropJson    Json?
   status           String    @default("APROBADO") @db.VarChar(20)
   isFeatured       Boolean   @default(false)
   sortOrder        Int       @default(0)

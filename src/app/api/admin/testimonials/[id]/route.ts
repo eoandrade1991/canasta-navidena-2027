@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -8,8 +9,20 @@ import { sendClientTestimonialApprovedEmail } from "@/lib/mailer";
 import {
   TestimonialActionError,
   ensureTestimonialsTable,
+  normalizePhotoCrop,
   resolveAndStoreTestimonialPhoto,
 } from "@/lib/testimonials";
+
+const photoCropSchema = z
+  .object({
+    x: z.coerce.number().min(0).max(95),
+    y: z.coerce.number().min(0).max(95),
+    w: z.coerce.number().min(5).max(100),
+    h: z.coerce.number().min(5).max(100),
+    aspect: z.coerce.number().min(0.15).max(6).optional(),
+  })
+  .nullable()
+  .optional();
 
 const photoUploadSchema = z.object({
   base64Data: z.string().min(20),
@@ -31,10 +44,11 @@ const patchSchema = z.object({
   adminNotes: z.string().trim().max(400).optional().nullable(),
   photoUpload: photoUploadSchema.optional(),
   driveLink: z.string().trim().max(500).optional(),
-  photoFit: z.enum(["cover", "contain"]).optional(),
+  photoFit: z.enum(["cover", "contain", "crop"]).optional(),
   photoPosX: z.coerce.number().min(0).max(100).optional(),
   photoPosY: z.coerce.number().min(0).max(100).optional(),
   photoZoom: z.coerce.number().min(1).max(2.5).optional(),
+  photoCrop: photoCropSchema,
 });
 
 export async function PATCH(
@@ -103,6 +117,11 @@ export async function PATCH(
       existing.status !== "RECHAZADO" && nextStatus === "RECHAZADO";
     const now = new Date();
 
+    const normalizedCrop =
+      parsed.data.photoCrop !== undefined
+        ? normalizePhotoCrop(parsed.data.photoCrop)
+        : undefined;
+
     const updated = await prisma.deliveryTestimonial.update({
       where: { id },
       data: {
@@ -147,6 +166,13 @@ export async function PATCH(
           : {}),
         ...(parsed.data.photoZoom !== undefined
           ? { photoZoom: parsed.data.photoZoom }
+          : {}),
+        ...(normalizedCrop !== undefined
+          ? {
+              photoCropJson: normalizedCrop
+                ? (normalizedCrop as unknown as Prisma.InputJsonValue)
+                : Prisma.JsonNull,
+            }
           : {}),
         ...(photoUpdate || {}),
         status: nextStatus,
@@ -213,6 +239,7 @@ export async function PATCH(
     return NextResponse.json({
       testimonial: {
         ...updated,
+        photoCrop: normalizePhotoCrop(updated.photoCropJson),
         publishedAt: updated.publishedAt
           ? updated.publishedAt.toISOString()
           : null,

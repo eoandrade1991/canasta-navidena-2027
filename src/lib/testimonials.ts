@@ -9,13 +9,54 @@ import {
 
 export type TestimonialCustomerType = "PERSONA" | "EMPRESA";
 export type TestimonialStatus = "PENDIENTE" | "APROBADO" | "RECHAZADO" | "OCULTO";
-export type TestimonialPhotoFit = "cover" | "contain";
+export type TestimonialPhotoFit = "cover" | "contain" | "crop";
+
+export interface PhotoCropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  aspect?: number;
+}
 
 export interface PhotoFramingConfig {
   photoFit: TestimonialPhotoFit;
   photoPosX: number;
   photoPosY: number;
   photoZoom: number;
+  photoCrop?: PhotoCropRect | null;
+}
+
+export function normalizePhotoCrop(raw: unknown): PhotoCropRect | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const rx = Number(obj.x);
+  const ry = Number(obj.y);
+  const rw = Number(obj.w);
+  const rh = Number(obj.h);
+  if (
+    !Number.isFinite(rx) ||
+    !Number.isFinite(ry) ||
+    !Number.isFinite(rw) ||
+    !Number.isFinite(rh)
+  ) {
+    return null;
+  }
+
+  const x = Math.min(90, Math.max(0, Math.round(rx * 100) / 100));
+  const y = Math.min(90, Math.max(0, Math.round(ry * 100) / 100));
+  const maxW = Math.max(10, 100 - x);
+  const maxH = Math.max(10, 100 - y);
+  const w = Math.min(maxW, Math.max(10, Math.round(rw * 100) / 100));
+  const h = Math.min(maxH, Math.max(10, Math.round(rh * 100) / 100));
+
+  const rawAspect = Number(obj.aspect);
+  const aspect =
+    Number.isFinite(rawAspect) && rawAspect >= 0.15 && rawAspect <= 6
+      ? Math.round(rawAspect * 10000) / 10000
+      : undefined;
+
+  return aspect ? { x, y, w, h, aspect } : { x, y, w, h };
 }
 
 export function normalizePhotoFraming(input?: {
@@ -23,9 +64,14 @@ export function normalizePhotoFraming(input?: {
   photoPosX?: number | null;
   photoPosY?: number | null;
   photoZoom?: number | null;
+  photoCrop?: unknown;
 }): PhotoFramingConfig {
   const fit: TestimonialPhotoFit =
-    input?.photoFit === "contain" ? "contain" : "cover";
+    input?.photoFit === "contain"
+      ? "contain"
+      : input?.photoFit === "crop"
+        ? "crop"
+        : "cover";
   const rawX = Number(input?.photoPosX);
   const rawY = Number(input?.photoPosY);
   const rawZoom = Number(input?.photoZoom);
@@ -41,6 +87,7 @@ export function normalizePhotoFraming(input?: {
     photoZoom: Number.isFinite(rawZoom)
       ? Math.min(2.5, Math.max(1, Math.round(rawZoom * 100) / 100))
       : 1,
+    photoCrop: normalizePhotoCrop(input?.photoCrop),
   };
 }
 
@@ -62,6 +109,7 @@ export interface TestimonialItem {
   photoPosX: number;
   photoPosY: number;
   photoZoom: number;
+  photoCrop: PhotoCropRect | null;
   status: TestimonialStatus;
   isFeatured: boolean;
   sortOrder: number;
@@ -125,6 +173,7 @@ export async function ensureTestimonialsTable(): Promise<void> {
       \`photoPosX\` DOUBLE NOT NULL DEFAULT 50,
       \`photoPosY\` DOUBLE NOT NULL DEFAULT 50,
       \`photoZoom\` DOUBLE NOT NULL DEFAULT 1,
+      \`photoCropJson\` JSON NULL,
       \`status\` VARCHAR(20) NOT NULL DEFAULT 'APROBADO',
       \`isFeatured\` BOOLEAN NOT NULL DEFAULT false,
       \`sortOrder\` INTEGER NOT NULL DEFAULT 0,
@@ -166,6 +215,10 @@ export async function ensureTestimonialsTable(): Promise<void> {
       "photoZoom",
       "ALTER TABLE `delivery_testimonials` ADD COLUMN `photoZoom` DOUBLE NOT NULL DEFAULT 1 AFTER `photoPosY`",
     ],
+    [
+      "photoCropJson",
+      "ALTER TABLE `delivery_testimonials` ADD COLUMN `photoCropJson` JSON NULL AFTER `photoZoom`",
+    ],
   ];
   for (const [col, ddl] of missingAlters) {
     if (!colNames.has(col)) {
@@ -194,6 +247,7 @@ function formatTestimonial(row: {
   photoPosX: number;
   photoPosY: number;
   photoZoom: number;
+  photoCropJson?: unknown;
   status: string;
   isFeatured: boolean;
   sortOrder: number;
@@ -206,6 +260,7 @@ function formatTestimonial(row: {
     photoPosX: row.photoPosX,
     photoPosY: row.photoPosY,
     photoZoom: row.photoZoom,
+    photoCrop: row.photoCropJson,
   });
 
   return {
@@ -226,6 +281,7 @@ function formatTestimonial(row: {
     photoPosX: framing.photoPosX,
     photoPosY: framing.photoPosY,
     photoZoom: framing.photoZoom,
+    photoCrop: framing.photoCrop || null,
     status: (row.status as TestimonialStatus) || "PENDIENTE",
     isFeatured: Boolean(row.isFeatured),
     sortOrder: Number(row.sortOrder) || 0,

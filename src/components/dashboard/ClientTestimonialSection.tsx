@@ -33,6 +33,7 @@ const DEFAULT_FRAMING: PhotoFramingConfig = {
   photoPosX: 50,
   photoPosY: 50,
   photoZoom: 1,
+  photoCrop: null,
 };
 
 interface ClientTestimonialSectionProps {
@@ -93,6 +94,7 @@ export default function ClientTestimonialSection({
     try {
       const rotated = await rotateCompressedImage90(photoPayload);
       setPhotoPayload(rotated);
+      setFraming((prev) => ({ ...prev, photoCrop: null }));
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "No se pudo rotar la imagen."
@@ -129,6 +131,7 @@ export default function ClientTestimonialSection({
           photoPosX: framing.photoPosX,
           photoPosY: framing.photoPosY,
           photoZoom: framing.photoZoom,
+          photoCrop: framing.photoCrop ?? null,
           photoUpload: {
             base64Data: photoPayload.base64Data,
             mimeType: photoPayload.mimeType,
@@ -487,6 +490,7 @@ export default function ClientTestimonialSection({
                     photoPosX={item.photoPosX}
                     photoPosY={item.photoPosY}
                     photoZoom={item.photoZoom}
+                    photoCrop={item.photoCrop}
                   />
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">

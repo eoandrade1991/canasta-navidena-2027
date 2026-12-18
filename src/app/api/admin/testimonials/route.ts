@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -8,8 +9,20 @@ import {
   TestimonialActionError,
   ensureTestimonialsTable,
   getAdminTestimonials,
+  normalizePhotoCrop,
   resolveAndStoreTestimonialPhoto,
 } from "@/lib/testimonials";
+
+const photoCropSchema = z
+  .object({
+    x: z.coerce.number().min(0).max(95),
+    y: z.coerce.number().min(0).max(95),
+    w: z.coerce.number().min(5).max(100),
+    h: z.coerce.number().min(5).max(100),
+    aspect: z.coerce.number().min(0.15).max(6).optional(),
+  })
+  .nullable()
+  .optional();
 
 const photoUploadSchema = z.object({
   base64Data: z.string().min(20),
@@ -35,10 +48,11 @@ const adminCreateSchema = z.object({
   adminNotes: z.string().trim().max(400).optional().nullable(),
   photoUpload: photoUploadSchema.optional(),
   driveLink: z.string().trim().max(500).optional(),
-  photoFit: z.enum(["cover", "contain"]).default("cover"),
+  photoFit: z.enum(["cover", "contain", "crop"]).default("cover"),
   photoPosX: z.coerce.number().min(0).max(100).default(50),
   photoPosY: z.coerce.number().min(0).max(100).default(50),
   photoZoom: z.coerce.number().min(1).max(2.5).default(1),
+  photoCrop: photoCropSchema,
 });
 
 export async function GET(request: Request) {
@@ -89,6 +103,8 @@ export async function POST(request: Request) {
     });
 
     const now = new Date();
+    const normalizedCrop = normalizePhotoCrop(parsed.data.photoCrop);
+
     const created = await prisma.deliveryTestimonial.create({
       data: {
         userId: null,
@@ -107,6 +123,9 @@ export async function POST(request: Request) {
         photoPosX: parsed.data.photoPosX,
         photoPosY: parsed.data.photoPosY,
         photoZoom: parsed.data.photoZoom,
+        photoCropJson: normalizedCrop
+          ? (normalizedCrop as unknown as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
         status: parsed.data.status,
         isFeatured: parsed.data.isFeatured,
         sortOrder: parsed.data.sortOrder,
@@ -137,6 +156,7 @@ export async function POST(request: Request) {
       {
         testimonial: {
           ...created,
+          photoCrop: normalizedCrop,
           publishedAt: created.publishedAt
             ? created.publishedAt.toISOString()
             : null,

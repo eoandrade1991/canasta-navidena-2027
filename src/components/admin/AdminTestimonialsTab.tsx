@@ -43,6 +43,7 @@ const DEFAULT_FRAMING: PhotoFramingConfig = {
   photoPosX: 50,
   photoPosY: 50,
   photoZoom: 1,
+  photoCrop: null,
 };
 
 function extractClientDriveId(input: string): string | null {
@@ -222,6 +223,7 @@ export default function AdminTestimonialsTab({
       photoPosX: item.photoPosX ?? 50,
       photoPosY: item.photoPosY ?? 50,
       photoZoom: item.photoZoom ?? 1,
+      photoCrop: item.photoCrop ?? null,
     });
     setDisplayName(item.displayName);
     setCustomerType(item.customerType);
@@ -262,6 +264,7 @@ export default function AdminTestimonialsTab({
     try {
       const rotated = await rotateCompressedImage90(photoUpload);
       setPhotoUpload(rotated);
+      setFraming((prev) => ({ ...prev, photoCrop: null }));
     } catch (err) {
       showToast(
         "error",
@@ -301,6 +304,7 @@ export default function AdminTestimonialsTab({
         photoPosX: framing.photoPosX,
         photoPosY: framing.photoPosY,
         photoZoom: framing.photoZoom,
+        photoCrop: framing.photoCrop ?? null,
       };
 
       if (photoMode === "UPLOAD" && photoUpload) {
@@ -679,6 +683,7 @@ export default function AdminTestimonialsTab({
                     photoPosX={item.photoPosX}
                     photoPosY={item.photoPosY}
                     photoZoom={item.photoZoom}
+                    photoCrop={item.photoCrop}
                   />
                   {item.isFeatured && (
                     <span className="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#0F3D2E] text-[10px] font-extrabold shadow">

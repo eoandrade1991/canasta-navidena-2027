@@ -200,6 +200,7 @@ export default function TestimonialsSection({
                           photoPosX={item.photoPosX}
                           photoPosY={item.photoPosY}
                           photoZoom={item.photoZoom}
+                          photoCrop={item.photoCrop}
                         />
                         <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
                         <div className="absolute top-3 left-3 z-20 flex flex-wrap gap-1.5">
@@ -334,6 +335,7 @@ export default function TestimonialsSection({
                           photoPosX={item.photoPosX}
                           photoPosY={item.photoPosY}
                           photoZoom={item.photoZoom}
+                          photoCrop={item.photoCrop}
                         />
                         <div className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-full bg-white/95 text-[#0F3D2E] text-[11px] font-bold shadow-sm inline-flex items-center gap-1">
                           {item.customerType === "EMPRESA" ? (
