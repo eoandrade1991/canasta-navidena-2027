@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Building2,
+  Camera,
   CheckCircle2,
   ChefHat,
   DollarSign,
@@ -49,6 +50,7 @@ import AdminAuditTab from "@/components/admin/AdminAuditTab";
 import AdminCorporateTab from "@/components/admin/AdminCorporateTab";
 import AdminSiteSettingsCard from "@/components/admin/AdminSiteSettingsCard";
 import AdminEmailMarketingTab from "@/components/admin/AdminEmailMarketingTab";
+import AdminTestimonialsTab from "@/components/admin/AdminTestimonialsTab";
 
 interface AdminKpis {
   totalClients: number;
@@ -62,6 +64,8 @@ interface AdminKpis {
   pendingCancellations: number;
   activeCorporateOrders: number;
   marketingSubscribedCount: number;
+  pendingTestimonials: number;
+  approvedTestimonials: number;
   totalReferrals: number;
   earnedReferralsPending: number;
 }
@@ -170,6 +174,7 @@ export default function AdminDashboardClient({
     | "clients"
     | "disabled"
     | "marketing"
+    | "testimonials"
     | "referrals"
     | "quotes"
     | "audit"
@@ -191,6 +196,8 @@ export default function AdminDashboardClient({
     pendingCancellations: 0,
     activeCorporateOrders: 0,
     marketingSubscribedCount: 0,
+    pendingTestimonials: 0,
+    approvedTestimonials: 0,
     totalReferrals: 0,
     earnedReferralsPending: 0,
   });
@@ -1200,6 +1207,16 @@ export default function AdminDashboardClient({
           badgeAlert: false,
         },
         {
+          id: "testimonials" as const,
+          label: "Galería y Testimonios",
+          icon: Camera,
+          badge:
+            kpis.pendingTestimonials > 0
+              ? `${kpis.pendingTestimonials}`
+              : `${kpis.approvedTestimonials}`,
+          badgeAlert: kpis.pendingTestimonials > 0,
+        },
+        {
           id: "referrals" as const,
           label: "Referidos",
           icon: Gift,
@@ -1272,6 +1289,11 @@ export default function AdminDashboardClient({
       title: "Estudio de Email Marketing",
       subtitle:
         "Gestiona contactos B2B/B2C, diseña campañas minimalistas con IA, simula en PC/móvil y envía masivamente.",
+    },
+    testimonials: {
+      title: "Entregas Reales y Testimonios",
+      subtitle:
+        "Publica fotos desde Google Drive (5 TB), aprueba testimonios de clientes y gestiona historias destacadas.",
     },
     referrals: {
       title: "Programa de Referidos",
@@ -1965,6 +1987,14 @@ export default function AdminDashboardClient({
             adminEmail={siteConfig.email}
             showToast={showToast}
             onContactsUpdated={fetchOverview}
+          />
+        )}
+
+        {/* TESTIMONIALS / GALLERY TAB */}
+        {activeTab === "testimonials" && (
+          <AdminTestimonialsTab
+            showToast={showToast}
+            onMetricsChanged={fetchOverview}
           />
         )}
 

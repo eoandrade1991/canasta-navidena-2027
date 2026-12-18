@@ -883,3 +883,103 @@ export async function sendCorporatePaymentEmail(params: {
     ),
   });
 }
+
+function escapeMailHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderStarsText(rating: number): string {
+  const safeRating = Math.min(5, Math.max(1, Math.round(rating)));
+  return "★".repeat(safeRating) + "☆".repeat(5 - safeRating);
+}
+
+export async function sendAdminNewTestimonialEmail(params: {
+  adminEmail: string;
+  clientName: string;
+  clientEmail: string;
+  displayName: string;
+  customerType: "PERSONA" | "EMPRESA";
+  rating: number;
+  comment: string;
+  comboLabel?: string | null;
+  adminUrl: string;
+}) {
+  const siteConfig = await getSiteConfig();
+  const typeLabel =
+    params.customerType === "EMPRESA" ? "Empresa / Corporativo" : "Familia / Persona";
+
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      Un cliente ha enviado una nueva foto y comentario para la sección <strong>Entregas Reales</strong> y espera tu aprobación:
+    </p>
+    <div style="background:#FFFFFF;border:1px solid #D4AF37;border-radius:10px;padding:16px;font-size:13px;line-height:1.75;margin-bottom:16px;">
+      <div><strong>Cuenta que envía:</strong> ${escapeMailHtml(params.clientName)} (${escapeMailHtml(params.clientEmail)})</div>
+      <div><strong>Nombre público sugerido:</strong> ${escapeMailHtml(params.displayName)}</div>
+      <div><strong>Tipo:</strong> ${typeLabel}</div>
+      ${params.comboLabel ? `<div><strong>Canasta / Combo:</strong> ${escapeMailHtml(params.comboLabel)}</div>` : ""}
+      <div><strong>Calificación:</strong> <span style="color:#D4AF37;font-size:15px;">${renderStarsText(params.rating)}</span> (${params.rating}/5)</div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid #E5DFD3;">
+        <strong>Comentario:</strong><br/>
+        <span style="font-style:italic;color:#2C3531;">"${escapeMailHtml(params.comment)}"</span>
+      </div>
+    </div>
+    <div style="text-align:center;margin:20px 0 8px 0;">
+      <a href="${params.adminUrl}" style="display:inline-block;background:#0F3D2E;color:#FFFFFF;font-weight:700;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:13px;">
+        Revisar y Aprobar en Panel Admin
+      </a>
+    </div>
+  `;
+
+  return sendMailSafe({
+    to: params.adminEmail,
+    subject: `📸 Nuevo testimonio por aprobar — ${params.displayName}`,
+    html: wrapFestiveEmail(
+      "Nueva Foto de Entrega por Aprobar",
+      `Moderación de Galería • ${COMPANY_INFO.campaignName}`,
+      body,
+      siteConfig
+    ),
+  });
+}
+
+export async function sendClientTestimonialApprovedEmail(params: {
+  clientEmail: string;
+  clientName: string;
+  displayName: string;
+  rating: number;
+  galleryUrl: string;
+}) {
+  const siteConfig = await getSiteConfig();
+
+  const body = `
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px 0;">
+      ¡Hola, <strong>${escapeMailHtml(params.clientName)}</strong>! 🎄
+    </p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 16px 0;">
+      Tu foto y testimonio como <strong>${escapeMailHtml(params.displayName)}</strong> (${renderStarsText(params.rating)}) ya han sido aprobados y publicados en nuestra página oficial de <strong>Entregas Reales</strong>.
+    </p>
+    <p style="font-size:13px;line-height:1.6;color:#52606D;margin:0 0 18px 0;">
+      Muchas gracias por compartir tu experiencia y ayudarnos a inspirar confianza a más familias y empresas ecuatorianas.
+    </p>
+    <div style="text-align:center;margin:20px 0 8px 0;">
+      <a href="${params.galleryUrl}" style="display:inline-block;background:#C82333;color:#FFFFFF;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:10px;font-size:13px;">
+        Ver mi Testimonio Publicado
+      </a>
+    </div>
+  `;
+
+  return sendMailSafe({
+    to: params.clientEmail,
+    subject: `🌟 ¡Tu testimonio ya fue publicado! — ${COMPANY_INFO.brandName}`,
+    html: wrapFestiveEmail(
+      "¡Tu Experiencia Ya Está Publicada!",
+      `Gracias por confiar en nosotros • ${COMPANY_INFO.campaignName}`,
+      body,
+      siteConfig
+    ),
+  });
+}

@@ -368,3 +368,33 @@ model MarketingCampaign {
   @@index([createdAt])
   @@map("marketing_campaigns")
 }
+
+model DeliveryTestimonial {
+  id               String    @id @default(cuid())
+  userId           String?   @db.VarChar(191)
+  submittedByRole  String    @default("ADMIN") @db.VarChar(20)
+  customerType     String    @default("PERSONA") @db.VarChar(20)
+  displayName      String    @db.VarChar(150)
+  city             String?   @db.VarChar(100)
+  seasonLabel      String?   @db.VarChar(60)
+  comboLabel       String?   @db.VarChar(120)
+  rating           Int       @default(5)
+  comment          String    @db.Text
+  photoDriveFileId String?   @db.VarChar(191)
+  photoUrl         String    @db.LongText
+  storageProvider  String    @default("GOOGLE_DRIVE") @db.VarChar(30)
+  status           String    @default("APROBADO") @db.VarChar(20)
+  isFeatured       Boolean   @default(false)
+  sortOrder        Int       @default(0)
+  adminNotes       String?   @db.VarChar(400)
+  reviewedBy       String?   @db.VarChar(191)
+  reviewedAt       DateTime?
+  publishedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status, isFeatured, sortOrder, createdAt])
+  @@index([userId])
+  @@index([customerType])
+  @@map("delivery_testimonials")
+}

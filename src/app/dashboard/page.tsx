@@ -12,6 +12,7 @@ import {
 } from "@/lib/installment-payments";
 import { getPendingCancellationMapBySubscriptionIds } from "@/lib/cancellations";
 import { getCorporateOrdersForUser } from "@/lib/corporate-orders";
+import { getClientTestimonialsAndEligibility } from "@/lib/testimonials";
 import DashboardClient, {
   DashboardSubscription,
 } from "@/components/dashboard/DashboardClient";
@@ -45,7 +46,7 @@ export default async function DashboardPage() {
     redirect("/login?disabled=1");
   }
 
-  const [subscriptions, combos, settings, referralSummary, siteConfig, corporateOrders] =
+  const [subscriptions, combos, settings, referralSummary, siteConfig, corporateOrders, testimonialsData] =
     await Promise.all([
       prisma.subscription.findMany({
         where: { userId: user.id },
@@ -62,6 +63,7 @@ export default async function DashboardPage() {
       getClientReferralSummary(user.id),
       getSiteConfig(),
       getCorporateOrdersForUser(user.id, user.email),
+      getClientTestimonialsAndEligibility(user.id, user.email),
     ]);
 
   const subIds = subscriptions.map((s) => s.id);
@@ -117,6 +119,7 @@ export default async function DashboardPage() {
       initialReferralSummary={referralSummary}
       initialSiteConfig={siteConfig}
       initialCorporateOrders={corporateOrders}
+      initialTestimonialsData={testimonialsData}
       combos={combos}
       dueDayOfMonth={settings.dueDayOfMonth}
     />

@@ -12,6 +12,7 @@ interface NavbarProps {
 const NAV_LINKS = [
   { href: "#combos", label: "Combos 2027" },
   { href: "#solo-carnes", label: "Solo Carnes" },
+  { href: "#entregas", label: "Entregas" },
   { href: "#empresas", label: "Empresas (+10)" },
   { href: "#pagos", label: "Cuentas y Pagos" },
 ];

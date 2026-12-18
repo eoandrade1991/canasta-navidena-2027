@@ -31,6 +31,7 @@ import type { ClientReferralSummary } from "@/lib/referrals";
 import type { InstallmentPaymentItem } from "@/lib/installment-payments";
 import type { PendingCancellationInfo } from "@/lib/cancellations";
 import type { CorporateOrderItem } from "@/lib/corporate-orders";
+import type { ClientTestimonialsEligibility } from "@/lib/testimonials";
 import {
   DEFAULT_SITE_CONFIG,
   type SiteConfigData,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/constants";
 import { formatDateTimeEcuador } from "@/lib/contract";
 import ContractModal from "@/components/ContractModal";
+import ClientTestimonialSection from "@/components/dashboard/ClientTestimonialSection";
 
 export interface DashboardInstallment {
   id: string;
@@ -90,6 +92,7 @@ interface DashboardClientProps {
   initialReferralSummary: ClientReferralSummary;
   initialSiteConfig?: SiteConfigData;
   initialCorporateOrders?: CorporateOrderItem[];
+  initialTestimonialsData: ClientTestimonialsEligibility;
   combos: CatalogCombo[];
   dueDayOfMonth: number;
 }
@@ -100,6 +103,7 @@ export default function DashboardClient({
   initialReferralSummary,
   initialSiteConfig,
   initialCorporateOrders = [],
+  initialTestimonialsData,
   combos,
   dueDayOfMonth,
 }: DashboardClientProps) {
@@ -977,6 +981,11 @@ export default function DashboardClient({
             )}
           </div>
         </section>
+
+        <ClientTestimonialSection
+          userName={user.name}
+          initialData={initialTestimonialsData}
+        />
       </main>
 
       {/* Bank Accounts Modal */}
