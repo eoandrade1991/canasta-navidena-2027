@@ -74,6 +74,7 @@ export async function GET(
     contractCode: installment.subscription.contractCode,
     clientName: installment.subscription.user.name,
     clientCedula: installment.subscription.user.cedula,
+    clientPhone: installment.subscription.user.phone,
     clientEmail: installment.subscription.user.email,
     comboName: installment.subscription.combo.name,
     monthName: installment.monthName,
@@ -98,6 +99,7 @@ export async function GET(
     paidCount,
     totalMonths: installment.subscription.combo.totalMonths,
     siteConfig,
+    colorMode: searchParams.get("inkSaver") === "1" ? "bw" : "color",
   });
 
   return new NextResponse(Buffer.from(pdfBytes), {

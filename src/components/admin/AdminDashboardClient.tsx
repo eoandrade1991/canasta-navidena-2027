@@ -22,6 +22,7 @@ import {
   Mail,
   Menu,
   MessageCircle,
+  Printer,
   RotateCcw,
   Search,
   Send,
@@ -51,6 +52,7 @@ import AdminCorporateTab from "@/components/admin/AdminCorporateTab";
 import AdminSiteSettingsCard from "@/components/admin/AdminSiteSettingsCard";
 import AdminEmailMarketingTab from "@/components/admin/AdminEmailMarketingTab";
 import AdminTestimonialsTab from "@/components/admin/AdminTestimonialsTab";
+import AdminBulkReceiptsModal from "@/components/admin/AdminBulkReceiptsModal";
 
 interface AdminKpis {
   totalClients: number;
@@ -221,6 +223,13 @@ export default function AdminDashboardClient({
   const [disableTarget, setDisableTarget] = useState<AdminClientItem | null>(null);
   const [disableReason, setDisableReason] = useState("");
   const [updatingUserStatus, setUpdatingUserStatus] = useState(false);
+
+  // Bulk physical-control receipts modal (4 per A4 vertical)
+  const [bulkReceiptsOpen, setBulkReceiptsOpen] = useState(false);
+  const [bulkReceiptsMode, setBulkReceiptsMode] = useState<"month" | "client">(
+    "month"
+  );
+  const [bulkReceiptsUserId, setBulkReceiptsUserId] = useState("");
 
   // Referrals
   const [referralsSearchQuery, setReferralsSearchQuery] = useState("");
@@ -985,6 +994,21 @@ export default function AdminDashboardClient({
                             {overdueCount} atrasada(s)
                           </span>
                         )}
+                        {mode === "active" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBulkReceiptsMode("client");
+                              setBulkReceiptsUserId(client.id);
+                              setBulkReceiptsOpen(true);
+                            }}
+                            title="Imprimir talonario de 11 meses (4 por hoja A4)"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0F3D2E]/10 hover:bg-[#0F3D2E]/20 text-[#0F3D2E] text-[10px] font-bold transition"
+                          >
+                            <Printer className="w-3 h-3" />
+                            Talonario
+                          </button>
+                        )}
                         {mode === "active" ? (
                           <button
                             type="button"
@@ -1663,15 +1687,29 @@ export default function AdminDashboardClient({
 
             {/* Search & Legend Toolbar */}
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-[#0F3D2E]/15 shadow-sm">
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-[#52606D] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar por nombre, cédula, correo o teléfono..."
-                  className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
-                />
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-[#52606D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar por nombre, cédula, correo o teléfono..."
+                    className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FAF8F5] border border-[#0F3D2E]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkReceiptsMode("month");
+                    setBulkReceiptsUserId("");
+                    setBulkReceiptsOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F3D2E] hover:bg-[#09261C] text-white text-xs font-bold shadow-sm transition shrink-0"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  Imprimir Comprobantes (4/A4)
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#52606D]">
@@ -2875,6 +2913,22 @@ export default function AdminDashboardClient({
           </div>
         )}
       </AnimatePresence>
+
+      <AdminBulkReceiptsModal
+        isOpen={bulkReceiptsOpen}
+        onClose={() => setBulkReceiptsOpen(false)}
+        clients={clients.map((c) => ({
+          id: c.id,
+          name: c.name,
+          cedula: c.cedula,
+          subscriptionsCount: c.subscriptions.filter(
+            (s) => s.status === "ACTIVA"
+          ).length,
+        }))}
+        initialMode={bulkReceiptsMode}
+        initialUserId={bulkReceiptsUserId}
+        showToast={showToast}
+      />
     </div>
   );
 }
